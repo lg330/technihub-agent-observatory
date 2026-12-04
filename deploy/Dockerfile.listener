@@ -2,7 +2,7 @@ FROM python:3.12-slim
 RUN useradd --create-home --uid 10001 app
 WORKDIR /app
 COPY requirements.txt .
-RUN pip install --no-cache-dir pydantic fastapi "uvicorn[standard]" redis
+RUN pip install --no-cache-dir pydantic "fastapi==0.165.1" "opentelemetry-api==1.45.3" "uvicorn[standard]==0.55.0" redis
 COPY observatory ./observatory
 USER app
 EXPOSE 8080

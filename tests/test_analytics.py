@@ -94,3 +94,13 @@ def test_small_groups_suppressed(monkeypatch):
     monkeypatch.setenv("OBSERVATORY_RESEARCH_SALT", "r-0123456789abcdef")
     s = summary([ev("bluesky", "did:plc:1", signals=["self_declared_ai"])], [], date(2026, 12, 4))
     assert s["signals"] == {"other": 1} and s["distinct_actors"] is None
+
+
+def test_periodicity_short_series_and_long_window():
+    import numpy as np
+    from analytics import detectors as d
+    cls = [getattr(d, n) for n in dir(d) if hasattr(getattr(d, n), "periodicity")][0]
+    assert cls.periodicity([0, 1, 2, 3, 4.5]) == 0.0          # used to raise on an empty lag range
+    assert cls.periodicity([0, 1, 2, 3, 4, 5]) == 0.0
+    assert cls.periodicity(list(np.arange(0, 600, 30.0))) > 0.9
+    assert cls.periodicity(list(np.arange(0, 7 * 86400, 60.0))) > 0.9   # a week of minute-ly activity stays fast

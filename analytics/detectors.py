@@ -79,8 +79,13 @@ class CadenceFingerprinter:
         denom = float((series ** 2).sum())
         if denom == 0:
             return 0.0
-        ac = np.correlate(series, series, mode="full")[len(series) - 1:] / denom
-        return float(max(0.0, ac[2:len(ac) // 2].max())) if len(ac) > 4 else 0.0
+        n = len(series)
+        # Autocorrelation via FFT: O(n log n). np.correlate is O(n^2) and stalls on week-long windows.
+        size = 1 << (2 * n - 1).bit_length()
+        spec = np.fft.rfft(series, size)
+        ac = np.fft.irfft(spec * np.conj(spec), size)[:n] / denom
+        lags = ac[2:n // 2]
+        return float(max(0.0, lags.max())) if lags.size else 0.0
 
     def run(self, edges: Iterable[Edge], window: str) -> list[BehavioralAlert]:
         by_actor: dict[str, list[float]] = defaultdict(list)

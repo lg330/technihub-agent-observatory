@@ -1,5 +1,6 @@
 # Automatic HTTPS. Replace the host name with the listener's own subdomain before deploying.
-{$OBSERVATORY_LISTENER_HOST} {
+# Optional extra host names (space-separated) can point at the same listener: OBSERVATORY_EXTRA_HOSTS.
+{$OBSERVATORY_LISTENER_HOST} {$OBSERVATORY_EXTRA_HOSTS} {
     encode gzip
     request_body {
         max_size 16KB

@@ -11,6 +11,7 @@ services:
     logging: { driver: "${OBSERVATORY_CADDY_LOG_DRIVER:-json-file}" }
     environment:
       OBSERVATORY_LISTENER_HOST: ${OBSERVATORY_LISTENER_HOST:?set the listener host name}
+      OBSERVATORY_EXTRA_HOSTS: ${OBSERVATORY_EXTRA_HOSTS:-}
       OBSERVATORY_LOG_SNIPPET: ${OBSERVATORY_LOG_SNIPPET:-/etc/caddy/snippets/log-discard.caddy}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro

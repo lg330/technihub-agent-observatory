@@ -4,5 +4,6 @@ WORKDIR /app
 RUN pip install --no-cache-dir pydantic redis websockets
 COPY observatory ./observatory
 COPY collectors ./collectors
+RUN mkdir -p /state && chown app:app /state
 USER app
 CMD ["python", "-m", "collectors.bluesky.worker"]

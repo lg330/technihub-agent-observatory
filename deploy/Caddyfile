@@ -4,8 +4,17 @@
     request_body {
         max_size 16KB
     }
-    reverse_proxy listener-api:8080 {
-        header_up X-Forwarded-For {remote_host}
+    # Public, aggregated research files (summary.json, anonymized daily datasets)
+    handle_path /data/* {
+        root * /srv/public
+        header Access-Control-Allow-Origin "https://radar.technihub.net"
+        header Cache-Control "public, max-age=300"
+        file_server
+    }
+    handle {
+        reverse_proxy listener-api:8080 {
+            header_up X-Forwarded-For {remote_host}
+        }
     }
     log {
         output discard

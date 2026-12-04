@@ -1,0 +1,101 @@
+"""Public research export: an aggregated daily summary (for the AI Radar panel) and an anonymized
+event dataset (JSONL, plus Parquet when pyarrow is installed).
+
+What leaves the server:
+- summary.json: counts and distributions only, no identifiers of any kind;
+- dataset: one row per event with identifiers re-hashed under a salt that changes every export day
+  (so rows link within a day, never across days or back to the raw database), timestamps
+  truncated to the minute, and NO text payload and NO source reference.
+"""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import os
+from collections import Counter
+from datetime import date, datetime, timezone
+from pathlib import Path
+from statistics import median
+from typing import Iterable
+
+from observatory.core.schema import BehavioralAlert, UnifiedEvent
+
+PUBLIC_DIR = Path(os.environ.get("OBSERVATORY_PUBLIC_DIR", "data/public"))
+MIN_GROUP = 5  # suppress any breakdown cell smaller than this (k-anonymity style)
+
+
+def _export_salt(day: date) -> bytes:
+    secret = os.environ.get("OBSERVATORY_RESEARCH_SALT")
+    if not secret:
+        raise RuntimeError("OBSERVATORY_RESEARCH_SALT is required for exports")
+    return hmac.new(secret.encode(), f"export:{day.isoformat()}".encode(), hashlib.sha256).digest()
+
+
+def _anon(token: str | None, salt: bytes) -> str | None:
+    if not token:
+        return None
+    return "a_" + hmac.new(salt, token.encode(), hashlib.sha256).hexdigest()[:12]
+
+
+def anonymized_rows(events: Iterable[UnifiedEvent], day: date) -> list[dict]:
+    salt = _export_salt(day)
+    rows = []
+    for e in events:
+        if e.event_type == "deletion":
+            continue
+        rows.append({
+            "channel": e.channel,
+            "event_type": e.event_type,
+            "actor": _anon(e.actor_id, salt),
+            "target": _anon(e.target_id, salt) if e.channel != "listener" else e.target_id,  # listener target = path
+            "minute": e.timestamp.replace(second=0, microsecond=0).isoformat(),
+            "latency_ms": e.latency_ms,
+            "signals": (e.metadata_json or {}).get("signals", []),
+        })
+    return rows
+
+
+def _suppress(counter: Counter) -> dict:
+    kept = {k: v for k, v in counter.items() if v >= MIN_GROUP}
+    other = sum(v for v in counter.values() if v < MIN_GROUP)
+    if other:
+        kept["other"] = other
+    return dict(sorted(kept.items(), key=lambda kv: -kv[1]))
+
+
+def summary(events: list[UnifiedEvent], alerts: list[BehavioralAlert], day: date) -> dict:
+    live = [e for e in events if e.event_type != "deletion"]
+    signals = Counter(s for e in live for s in (e.metadata_json or {}).get("signals", []))
+    probes = Counter((e.metadata_json or {}).get("path") for e in live if e.channel == "listener")
+    lat = [e.latency_ms for e in live if e.channel == "bluesky" and e.latency_ms is not None]
+    det = Counter(a.detector for a in alerts if a.score >= 0.6)
+    return {
+        "date": day.isoformat(),
+        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "label": "Signals of likely automated behaviour on public networks. Patterns, not identities.",
+        "events_by_channel": _suppress(Counter(e.channel for e in live)),
+        "signals": _suppress(signals),
+        "listener_probes_by_path": _suppress(probes),
+        "fast_reply_median_ms": int(median(lat)) if len(lat) >= MIN_GROUP else None,
+        "alerts_by_detector": _suppress(det),
+        "distinct_actors": len({e.actor_id for e in live}) if len(live) >= MIN_GROUP else None,
+    }
+
+
+def export_day(events: list[UnifiedEvent], alerts: list[BehavioralAlert], day: date, out_dir: Path = PUBLIC_DIR) -> dict:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    s = summary(events, alerts, day)
+    (out_dir / "summary.json").write_text(json.dumps(s, indent=2))
+    (out_dir / f"summary-{day.isoformat()}.json").write_text(json.dumps(s, indent=2))
+    rows = anonymized_rows(events, day)
+    with open(out_dir / f"events-{day.isoformat()}.jsonl", "w", encoding="utf-8") as fh:
+        for r in rows:
+            fh.write(json.dumps(r) + "\n")
+    try:
+        import pyarrow as pa  # type: ignore
+        import pyarrow.parquet as pq  # type: ignore
+        pq.write_table(pa.Table.from_pylist(rows), out_dir / f"events-{day.isoformat()}.parquet")
+    except ImportError:
+        pass
+    return s

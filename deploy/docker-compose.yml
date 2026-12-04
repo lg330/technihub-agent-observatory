@@ -11,6 +11,7 @@ services:
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
+      - public_data:/srv/public:ro
     networks: [edge]
     depends_on:
       listener-api: { condition: service_healthy }
@@ -49,7 +50,9 @@ services:
     environment:
       OBSERVATORY_REDIS_URL: redis://redis:6379/0
       OBSERVATORY_DB: /data/observatory.duckdb
-    volumes: [db_data:/data]
+      OBSERVATORY_PUBLIC_DIR: /public
+      OBSERVATORY_INTERNAL_DIR: /data/internal
+    volumes: [db_data:/data, public_data:/public]
     networks: [internal]
     depends_on:
       redis: { condition: service_healthy }
@@ -107,3 +110,4 @@ volumes:
   clickhouse_data: {}
   collector_state: {}
   onchain_state: {}
+  public_data: {}

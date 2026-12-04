@@ -117,11 +117,20 @@ class StreamConsumer:
         entries = self._reclaim() or self._read()
         return self.process(entries)
 
-    def run_forever(self) -> None:
+    def run_forever(self, periodic=None, every_s: int = 3600) -> None:
+        """periodic: optional job run every `every_s` seconds in this process (DuckDB allows one writer)."""
         self.ensure_group()
         signal.signal(signal.SIGTERM, lambda *_: setattr(self, "_stop", True))
         signal.signal(signal.SIGINT, lambda *_: setattr(self, "_stop", True))
+        import time as _time
+        next_job = _time.time() + 60
         while not self._stop:
+            if periodic and _time.time() >= next_job:
+                try:
+                    periodic()
+                except Exception:
+                    log.exception("periodic job failed")
+                next_job = _time.time() + every_s
             res = self.run_once()
             if res.read:
                 log.info("batch read=%d stored=%d deleted=%d edges=%d dead=%d acked=%d",
@@ -135,7 +144,12 @@ def main() -> None:
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     client = redis.Redis.from_url(os.environ.get("OBSERVATORY_REDIS_URL", "redis://localhost:6379/0"))
-    StreamConsumer(client, store_from_env()).run_forever()
+    store = store_from_env()
+    periodic = None
+    if os.environ.get("OBSERVATORY_ANALYTICS", "1") == "1" and hasattr(store, "con"):
+        from analytics.run import run_once as analytics_once
+        periodic = lambda: analytics_once(store)  # noqa: E731
+    StreamConsumer(client, store).run_forever(periodic=periodic)
 
 
 if __name__ == "__main__":

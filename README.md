@@ -39,7 +39,8 @@ See [docs/PRIVACY.md](docs/PRIVACY.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE
 | 3 | Storage pipeline: Redis stream, consumer group, DuckDB (ClickHouse optional), Docker Compose | done, tested with a simulated stream |
 | 2 | Bluesky collector: Jetstream, heuristic signals, deletions forwarded, cursor checkpoint | done, tested with sample messages |
 | 4 | On-chain indexer (Base): micro-transfers, x402-style USDC payments, repeated pairs, calldata memos, watchlist | done, tested with sample blocks |
-| 5 | Behavioural analytics, public dashboard, dataset export | next |
+| 5 | Behavioural analytics (loops, cadence, swarms, cross-channel links kept internal), hourly alerts, daily public summary and anonymized dataset | done, tested with synthetic graphs |
+| 6 | Agent activity panel on the AI Radar, reading `/data/summary.json` | after the server is live |
 
 ## Layout
 

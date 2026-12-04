@@ -16,7 +16,7 @@
             header_up X-Forwarded-For {remote_host}
         }
     }
-    log {
-        output discard
-    }
+    # Access log: discarded by default. A deployment may point OBSERVATORY_LOG_SNIPPET at another
+    # snippet (deploy/caddy/), e.g. to stream metadata to a local analysis service; nothing is written to disk.
+    import {$OBSERVATORY_LOG_SNIPPET:/etc/caddy/snippets/log-discard.caddy}
 }

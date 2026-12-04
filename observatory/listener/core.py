@@ -69,6 +69,11 @@ cannot be followed from one day to the next.
 
 Raw events are deleted after 30 days. Only aggregated, anonymized statistics are published.
 
+Request metadata (the same fields, never request bodies) is also passed to TechniHub's traffic
+analysis service on this server, which replaces addresses with daily-changing tokens before
+anything is stored. Anonymized patterns (never personal data or request content) may be used to
+improve TechniHub's commercial agent-detection products.
+
 Questions or deletion requests: https://technihub.net/contact/
 """
 

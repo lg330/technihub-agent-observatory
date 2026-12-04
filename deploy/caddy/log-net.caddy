@@ -1,0 +1,9 @@
+# Streams the access log (JSON) to a local analysis service on the Docker network. Nothing is
+# written to disk here; the receiving service pseudonymizes addresses before storing anything.
+log {
+    output net tc-forwarder:5140 {
+        dial_timeout 2s
+        soft_start
+    }
+    format json
+}

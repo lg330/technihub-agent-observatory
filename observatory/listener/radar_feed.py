@@ -1,0 +1,107 @@
+"""Optional read-only MCP tools backed by TechniHub's public AI Radar data.
+
+Switched on only when OBSERVATORY_RADAR_FEED_URL is set (e.g. https://radar.technihub.net/data).
+The tools return public data only, never anything about other visitors, and take no free-text
+input. Data is cached in memory and refreshed at most every REFRESH_S seconds.
+"""
+from __future__ import annotations
+
+import json
+import threading
+import time
+import urllib.request
+from typing import Any, Callable, Optional
+
+REFRESH_S = 900
+FILES = ("outlook.json", "changes.json", "security.json")
+SITE_URL = "https://radar.technihub.net/"
+
+TOOLS: list[dict[str, Any]] = [
+    {"name": "radar_outlook",
+     "description": "Today's AI outlook from TechniHub's public AI Radar: a one-word summary, the reason and the main lines.",
+     "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
+     "annotations": {"readOnlyHint": True, "openWorldHint": False}},
+    {"name": "radar_recent_changes",
+     "description": "The most recent changes tracked by TechniHub's public AI Radar (models, services, outages, rules).",
+     "inputSchema": {"type": "object", "properties": {"limit": {"type": "integer", "minimum": 1, "maximum": 20,
+                                                                 "default": 10}},
+                     "additionalProperties": False},
+     "annotations": {"readOnlyHint": True, "openWorldHint": False}},
+    {"name": "ai_security_advisories",
+     "description": "Recent public security advisories related to AI software, as listed on TechniHub's AI Radar.",
+     "inputSchema": {"type": "object", "properties": {"limit": {"type": "integer", "minimum": 1, "maximum": 15,
+                                                                 "default": 5}},
+                     "additionalProperties": False},
+     "annotations": {"readOnlyHint": True, "openWorldHint": False}},
+]
+
+
+def _http_get(url: str) -> Any:
+    req = urllib.request.Request(url, headers={"User-Agent": "technihub-observatory/0.1 (+https://observatory.technihub.net/privacy)"})
+    with urllib.request.urlopen(req, timeout=4) as r:
+        return json.loads(r.read(2_000_000))
+
+
+def _clip(v: Any, n: int) -> str:
+    s = " ".join(str(v or "").split())
+    return s if len(s) <= n else s[: n - 1] + "…"
+
+
+class RadarFeed:
+    def __init__(self, base_url: str, fetch: Callable[[str], Any] = _http_get, clock: Callable[[], float] = time.time):
+        self.base = base_url.rstrip("/")
+        self.fetch, self.clock = fetch, clock
+        self.cache: dict[str, Any] = {}
+        self.loaded_at = 0.0
+        self.lock = threading.Lock()
+
+    def _data(self) -> dict[str, Any]:
+        with self.lock:
+            if self.clock() - self.loaded_at >= REFRESH_S or not self.cache:
+                fresh = {}
+                for f in FILES:
+                    try:
+                        fresh[f] = self.fetch(f"{self.base}/{f}")
+                    except Exception:
+                        if f in self.cache:
+                            fresh[f] = self.cache[f]
+                self.cache, self.loaded_at = fresh, self.clock()
+            return self.cache
+
+    @staticmethod
+    def _limit(args: dict, default: int, top: int) -> int:
+        try:
+            return max(1, min(top, int(args.get("limit", default))))
+        except (TypeError, ValueError):
+            return default
+
+    def call(self, name: str, args: Optional[dict]) -> Optional[str]:
+        """Returns the tool's text, or None if the tool does not exist."""
+        args = args if isinstance(args, dict) else {}
+        if name not in {t["name"] for t in TOOLS}:
+            return None
+        d = self._data()
+        if name == "radar_outlook":
+            t = (d.get("outlook.json") or {}).get("today") or {}
+            if not t:
+                return "The AI Radar outlook is temporarily unavailable. See " + SITE_URL
+            lines = [f"AI outlook for {_clip(t.get('date'), 20)}: {_clip(t.get('weather_word') or t.get('weather'), 40)}",
+                     _clip(t.get("reason"), 300)]
+            lines += ["- " + _clip(x, 240) for x in (t.get("lines") or [])[:8]]
+            return "\n".join(lines + [f"Source: TechniHub AI Radar, {SITE_URL}"])
+        if name == "radar_recent_changes":
+            ev = sorted((d.get("changes.json") or {}).get("events") or [], key=lambda e: str(e.get("t") or ""), reverse=True)
+            n = self._limit(args, 10, 20)
+            if not ev:
+                return "No recent changes are available right now. See " + SITE_URL
+            out = [f"- {_clip(e.get('t'), 25)} [{_clip(e.get('kind'), 20)}] {_clip(e.get('text'), 240)}"
+                   + (f" ({_clip(e.get('link'), 200)})" if e.get("link") else "") for e in ev[:n]]
+            return "\n".join(["Recent changes on TechniHub's AI Radar:"] + out + [f"Source: {SITE_URL}"])
+        items = (d.get("security.json") or {}).get("items") or []
+        n = self._limit(args, 5, 15)
+        if not items:
+            return "No AI security advisories are available right now. See " + SITE_URL
+        out = [f"- {_clip(i.get('id'), 40)} ({_clip(i.get('published'), 25)}, {_clip(i.get('keyword'), 40)}): "
+               f"{_clip(i.get('summary'), 300)}" + (f" Source: {_clip(i.get('src'), 200)}" if i.get("src") else "")
+               for i in items[:n]]
+        return "\n".join(["Recent AI-related security advisories (from TechniHub's AI Radar):"] + out)

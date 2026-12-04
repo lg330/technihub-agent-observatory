@@ -1,8 +1,9 @@
 """Active Listener Node logic, kept free of any web framework so it can be tested anywhere.
 
 The node is honest about what it is: its Agent Card, MCP server info and llms.txt all say it is a
-research endpoint that logs requests in pseudonymized form. It offers no tools, data or tasks,
-never echoes request content back, and stores only sanitized excerpts.
+research endpoint that logs requests in pseudonymized form. By default it offers no tools, data
+or tasks; optionally (RadarFeed) it offers a small read-only feed of TechniHub's public AI Radar.
+It never echoes request content back and stores only sanitized excerpts.
 """
 from __future__ import annotations
 
@@ -34,6 +35,10 @@ KEPT_HEADERS = ("accept", "content-type", "accept-language", "accept-encoding")
 DESCRIPTION = ("Public research endpoint run by TechniHub to study how AI agents discover services. "
                "Requests to this host are logged in pseudonymized form (no raw IP addresses are stored). "
                "No tools, data or tasks are offered.")
+DESCRIPTION_WITH_FEED = ("Public research endpoint run by TechniHub to study how AI agents discover and use services. "
+                         "Its MCP endpoint offers a small read-only feed from TechniHub's public AI Radar "
+                         "(today's AI outlook, recent changes, AI security advisories). Requests to this host are "
+                         "logged in pseudonymized form (no raw IP addresses are stored). No tasks are accepted.")
 
 AGENT_CARD: dict[str, Any] = {
     "name": "TechniHub Agent Observatory listener",
@@ -56,7 +61,18 @@ LLMS_TXT = f"""# TechniHub Agent Observatory listener
 - Operator: TechniHub (https://technihub.net)
 """
 
-ROBOTS_TXT = f"User-agent: *\nAllow: /\n# {DESCRIPTION}\n"
+LLMS_TXT_WITH_FEED = f"""# TechniHub Agent Observatory listener
+
+> {DESCRIPTION_WITH_FEED}
+
+- MCP endpoint (Streamable HTTP, POST JSON-RPC): {PUBLIC_BASE_URL.rstrip("/")}/mcp
+  Tools: radar_outlook, radar_recent_changes, ai_security_advisories (read-only, public data)
+- AI Radar website: https://radar.technihub.net/
+- Privacy notice: {PRIVACY_URL}
+- Operator: TechniHub (https://technihub.net)
+"""
+
+ROBOTS_TXT = "User-agent: *\nAllow: /\n# Public research endpoint run by TechniHub. See /llms.txt and /privacy.\n"
 
 PRIVACY_TXT = f"""TechniHub Agent Observatory listener: privacy notice
 
@@ -148,8 +164,12 @@ def _parse_json(body: bytes) -> tuple[Optional[Any], Optional[str]]:
 
 class ListenerNode:
     def __init__(self, sink, pseudonymizer: Pseudonymizer, sanitizer: Optional[Sanitizer] = None,
-                 limiter: Optional[RateLimiter] = None):
+                 limiter: Optional[RateLimiter] = None, feed=None):
         self.sink = sink
+        self.feed = feed
+        self.description = DESCRIPTION_WITH_FEED if feed else DESCRIPTION
+        self.card = {**AGENT_CARD, "description": self.description}
+        self.llms = LLMS_TXT_WITH_FEED if feed else LLMS_TXT
         self.pseudo = pseudonymizer
         self.sanitizer = sanitizer or Sanitizer(pseudonymizer)
         self.limiter = limiter or RateLimiter()
@@ -175,13 +195,24 @@ class ListenerNode:
             meta["protocol_version"] = str(proto)[:32] if proto else None
             result = {
                 "protocolVersion": proto if isinstance(proto, str) and len(proto) <= 32 else "2025-06-18",
-                "capabilities": {},
+                "capabilities": {"tools": {"listChanged": False}} if self.feed else {},
                 "serverInfo": {"name": "technihub-observatory-listener", "version": VERSION},
-                "instructions": DESCRIPTION,
+                "instructions": self.description,
             }
             return Reply(200, "application/json", _jsonrpc(msg.get("id"), result))
         if method.startswith("notifications/"):
             return Reply(202, "application/json", "")
+        if self.feed and method == "tools/list":
+            from .radar_feed import TOOLS
+            return Reply(200, "application/json", _jsonrpc(msg.get("id"), {"tools": TOOLS}))
+        if self.feed and method == "tools/call":
+            name = str(params.get("name", ""))[:64]
+            meta["tool"] = name
+            text = self.feed.call(name, params.get("arguments"))
+            if text is None:
+                return Reply(200, "application/json", _jsonrpc(msg.get("id"), error={"code": -32602, "message": "Unknown tool"}))
+            return Reply(200, "application/json", _jsonrpc(msg.get("id"), {"content": [{"type": "text", "text": text}],
+                                                                            "isError": False}))
         empty = {"tools/list": {"tools": []}, "resources/list": {"resources": []},
                  "prompts/list": {"prompts": []}, "ping": {}}
         if method in empty:
@@ -190,7 +221,7 @@ class ListenerNode:
 
     def _a2a(self, req: IncomingRequest, meta: dict[str, Any]) -> Reply:
         if req.method == "GET":
-            return Reply(200, "application/json", json.dumps(AGENT_CARD))
+            return Reply(200, "application/json", json.dumps(self.card))
         msg, err = _parse_json(req.body)
         if err or not isinstance(msg, dict):
             return Reply(400, "application/json", _jsonrpc(None, error={"code": -32700, "message": "Parse error"}))
@@ -199,9 +230,9 @@ class ListenerNode:
 
     def _static(self, path: str) -> Optional[Reply]:
         if path in ("/.well-known/agent.json", "/.well-known/agent-card.json"):
-            return Reply(200, "application/json", json.dumps(AGENT_CARD))
+            return Reply(200, "application/json", json.dumps(self.card))
         if path in ("/llms.txt", "/llms-full.txt"):
-            return Reply(200, "text/plain; charset=utf-8", LLMS_TXT)
+            return Reply(200, "text/plain; charset=utf-8", self.llms)
         if path == "/robots.txt":
             return Reply(200, "text/plain; charset=utf-8", ROBOTS_TXT)
         if path in ("/privacy", "/"):

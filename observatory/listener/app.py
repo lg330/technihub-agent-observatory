@@ -21,7 +21,12 @@ SECURITY_HEADERS = {
 TRUST_PROXY = os.environ.get("OBSERVATORY_TRUST_PROXY", "0") == "1"
 
 app = FastAPI(title="TechniHub Agent Observatory listener", docs_url=None, redoc_url=None, openapi_url=None)
-node = ListenerNode(sink=sink_from_env(), pseudonymizer=Pseudonymizer())
+_feed_url = os.environ.get("OBSERVATORY_RADAR_FEED_URL", "").strip()
+_feed = None
+if _feed_url:
+    from .radar_feed import RadarFeed
+    _feed = RadarFeed(_feed_url)
+node = ListenerNode(sink=sink_from_env(), pseudonymizer=Pseudonymizer(), feed=_feed)
 
 
 async def _read_capped(request: Request) -> bytes:

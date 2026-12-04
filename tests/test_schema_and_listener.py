@@ -133,3 +133,68 @@ def test_fastapi_app_if_available(monkeypatch, tmp_path):
     c = TestClient(app)
     r = c.get("/.well-known/agent.json")
     assert r.status_code == 200 and r.headers["x-content-type-options"] == "nosniff"
+
+
+# ---- optional AI Radar feed (read-only MCP tools) ---------------------------------------------
+def _feed_node():
+    from observatory.listener.radar_feed import RadarFeed
+    data = {
+        "outlook.json": {"today": {"date": "2026-12-05", "weather_word": "Busy", "reason": "Several releases.",
+                                   "lines": ["Model A released", "Service B outage resolved"]}},
+        "changes.json": {"events": [{"t": "2026-12-05T01:00Z", "kind": "model", "level": "info",
+                                     "text": f"Change {i}", "link": None} for i in range(30)]},
+        "security.json": {"items": [{"id": f"CVE-2026-{i}", "published": "2026-12-04", "keyword": "llm",
+                                     "summary": "x" * 500, "src": "https://example.org"} for i in range(20)]},
+    }
+    calls = []
+
+    def fetch(url):
+        calls.append(url)
+        return data[url.rsplit("/", 1)[-1]]
+
+    clock = [1000.0]
+    feed = RadarFeed("https://radar.example/data", fetch=fetch, clock=lambda: clock[0])
+    sink = MemorySink()
+    return ListenerNode(sink, P, feed=feed), sink, calls, clock
+
+
+def rpc(n, method, params=None, id_=1):
+    body = json.dumps({"jsonrpc": "2.0", "id": id_, "method": method, **({"params": params} if params else {})}).encode()
+    return json.loads(n.handle(req("POST", "/mcp", body, content_type="application/json")).body)
+
+
+def test_feed_tools_listed_and_described_honestly():
+    n, sink, _, _ = _feed_node()
+    init = rpc(n, "initialize", {"protocolVersion": "2025-06-18", "clientInfo": {"name": "c", "version": "1"}})
+    assert "tools" in init["result"]["capabilities"] and "read-only feed" in init["result"]["instructions"]
+    names = [t["name"] for t in rpc(n, "tools/list")["result"]["tools"]]
+    assert names == ["radar_outlook", "radar_recent_changes", "ai_security_advisories"]
+    assert "read-only feed" in n.handle(req(url="/llms.txt")).body
+    assert "no raw IP" in json.loads(n.handle(req(url="/.well-known/agent.json")).body)["description"]
+
+
+def test_feed_tool_calls_return_public_data_with_limits_and_cache():
+    n, sink, calls, clock = _feed_node()
+    out = rpc(n, "tools/call", {"name": "radar_outlook"})["result"]["content"][0]["text"]
+    assert "Busy" in out and "radar.technihub.net" in out
+    ch = rpc(n, "tools/call", {"name": "radar_recent_changes", "arguments": {"limit": 500}})["result"]["content"][0]["text"]
+    assert ch.count("\n- ") == 20                                   # capped at 20
+    sec = rpc(n, "tools/call", {"name": "ai_security_advisories", "arguments": {"limit": "x"}})["result"]["content"][0]["text"]
+    assert sec.count("CVE-2026-") == 5 and "x" * 301 not in sec      # default limit, summaries clipped
+    assert len(calls) == 3                                           # one fetch per file, then cached
+    clock[0] += 901
+    rpc(n, "tools/call", {"name": "radar_outlook"})
+    assert len(calls) == 6
+    assert rpc(n, "tools/call", {"name": "nope"})["error"]["code"] == -32602
+    assert sink.events[-1].metadata_json["tool"] == "nope"
+
+
+def test_feed_survives_fetch_failures():
+    from observatory.listener.radar_feed import RadarFeed
+
+    def boom(url):
+        raise OSError("offline")
+
+    n = ListenerNode(MemorySink(), P, feed=RadarFeed("https://radar.example/data", fetch=boom))
+    text = rpc(n, "tools/call", {"name": "radar_outlook"})["result"]["content"][0]["text"]
+    assert "temporarily unavailable" in text

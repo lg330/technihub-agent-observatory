@@ -1,0 +1,264 @@
+"""Active Listener Node logic, kept free of any web framework so it can be tested anywhere.
+
+The node is honest about what it is: its Agent Card, MCP server info and llms.txt all say it is a
+research endpoint that logs requests in pseudonymized form. It offers no tools, data or tasks,
+never echoes request content back, and stores only sanitized excerpts.
+"""
+from __future__ import annotations
+
+import json
+import os
+import threading
+import time
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from typing import Any, Optional
+from urllib.parse import urlsplit, parse_qsl
+
+from ..core.sanitizer import Pseudonymizer, Sanitizer
+from ..core.schema import Channel, EventType, UnifiedEvent
+
+VERSION = "0.1.0"
+MAX_BODY_BYTES = 16 * 1024
+MAX_EXCERPT = 500
+PUBLIC_BASE_URL = os.environ.get("OBSERVATORY_PUBLIC_URL", "https://observatory.example")
+PRIVACY_URL = PUBLIC_BASE_URL.rstrip("/") + "/privacy"
+
+DISCOVERY_PATHS = {
+    "/.well-known/agent.json", "/.well-known/agent-card.json", "/.well-known/ai-plugin.json",
+    "/.well-known/mcp.json", "/.well-known/mcp", "/llms.txt", "/llms-full.txt", "/robots.txt",
+    "/.well-known/security.txt", "/openapi.json",
+}
+KEPT_HEADERS = ("accept", "content-type", "accept-language", "accept-encoding")
+
+DESCRIPTION = ("Public research endpoint run by TechniHub to study how AI agents discover services. "
+               "Requests to this host are logged in pseudonymized form (no raw IP addresses are stored). "
+               "No tools, data or tasks are offered.")
+
+AGENT_CARD: dict[str, Any] = {
+    "name": "TechniHub Agent Observatory listener",
+    "description": DESCRIPTION,
+    "url": PUBLIC_BASE_URL.rstrip("/") + "/a2a",
+    "version": VERSION,
+    "provider": {"organization": "TechniHub", "url": "https://technihub.net"},
+    "documentationUrl": PRIVACY_URL,
+    "capabilities": {"streaming": False, "pushNotifications": False},
+    "defaultInputModes": ["text/plain"],
+    "defaultOutputModes": ["text/plain"],
+    "skills": [],
+}
+
+LLMS_TXT = f"""# TechniHub Agent Observatory listener
+
+> {DESCRIPTION}
+
+- Privacy notice: {PRIVACY_URL}
+- Operator: TechniHub (https://technihub.net)
+"""
+
+ROBOTS_TXT = f"User-agent: *\nAllow: /\n# {DESCRIPTION}\n"
+
+PRIVACY_TXT = f"""TechniHub Agent Observatory listener: privacy notice
+
+What is logged for each request: time, method, path (without query values), the names of query
+parameters, the user agent, a few content-negotiation headers, and a sanitized excerpt of the
+request body (at most {MAX_EXCERPT} characters, after removing personal data and secrets).
+
+IP addresses are never stored. They are replaced by a token that changes every day, so a visitor
+cannot be followed from one day to the next.
+
+Raw events are deleted after 30 days. Only aggregated, anonymized statistics are published.
+
+Questions or deletion requests: https://technihub.net/contact/
+"""
+
+
+class RateLimiter:
+    """Token bucket per pseudonymized client. In memory: one node, restarts reset it (acceptable)."""
+
+    def __init__(self, rate_per_min: int = 60, burst: int = 20):
+        self.rate = rate_per_min / 60.0
+        self.burst = burst
+        self._b: dict[str, tuple[float, float]] = {}
+        self._lock = threading.Lock()
+
+    def allow(self, key: str, now: Optional[float] = None) -> bool:
+        now = time.monotonic() if now is None else now
+        with self._lock:
+            tokens, last = self._b.get(key, (float(self.burst), now))
+            tokens = min(self.burst, tokens + (now - last) * self.rate)
+            if tokens < 1:
+                self._b[key] = (tokens, now)
+                return False
+            self._b[key] = (tokens - 1, now)
+            if len(self._b) > 100_000:  # bound memory
+                self._b.clear()
+            return True
+
+
+@dataclass
+class IncomingRequest:
+    method: str
+    url: str                       # path + query as received
+    client_ip: str
+    headers: dict[str, str]        # lower-case names
+    body: bytes = b""
+
+
+@dataclass
+class Reply:
+    status: int
+    content_type: str
+    body: str
+    headers: dict[str, str] = field(default_factory=dict)
+
+
+def classify(path: str) -> EventType:
+    if path.startswith("/mcp"):
+        return EventType.MCP_HANDSHAKE
+    if path.startswith("/a2a"):
+        return EventType.A2A_HANDSHAKE
+    if path in DISCOVERY_PATHS or path.startswith("/.well-known/"):
+        return EventType.DISCOVERY_PROBE
+    return EventType.HTTP_REQUEST
+
+
+def _jsonrpc(id_: Any, result: Any = None, error: Optional[dict] = None) -> str:
+    msg: dict[str, Any] = {"jsonrpc": "2.0", "id": id_ if isinstance(id_, (str, int)) else None}
+    if error is not None:
+        msg["error"] = error
+    else:
+        msg["result"] = result
+    return json.dumps(msg)
+
+
+def _parse_json(body: bytes) -> tuple[Optional[Any], Optional[str]]:
+    if not body:
+        return None, "empty body"
+    try:
+        return json.loads(body.decode("utf-8", errors="strict")), None
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return None, "parse error"
+
+
+class ListenerNode:
+    def __init__(self, sink, pseudonymizer: Pseudonymizer, sanitizer: Optional[Sanitizer] = None,
+                 limiter: Optional[RateLimiter] = None):
+        self.sink = sink
+        self.pseudo = pseudonymizer
+        self.sanitizer = sanitizer or Sanitizer(pseudonymizer)
+        self.limiter = limiter or RateLimiter()
+
+    # ---- responses -------------------------------------------------------------------------
+    def _mcp(self, req: IncomingRequest, meta: dict[str, Any]) -> Reply:
+        if req.method == "GET":
+            return Reply(405, "text/plain", "This research endpoint does not offer a server-sent event stream.\n", {"Allow": "POST"})
+        if req.method != "POST":
+            return Reply(405, "text/plain", "Method not allowed.\n", {"Allow": "POST"})
+        msg, err = _parse_json(req.body)
+        if err or not isinstance(msg, dict):
+            meta["rpc_error"] = "parse"
+            return Reply(400, "application/json", _jsonrpc(None, error={"code": -32700, "message": "Parse error"}))
+        method = str(msg.get("method", ""))[:100]
+        meta["rpc_method"] = method
+        params = msg.get("params") if isinstance(msg.get("params"), dict) else {}
+        if method == "initialize":
+            client = params.get("clientInfo") if isinstance(params.get("clientInfo"), dict) else {}
+            meta["client_name"] = self.sanitizer.sanitize(str(client.get("name", ""))[:100]).text
+            meta["client_version"] = self.sanitizer.sanitize(str(client.get("version", ""))[:50]).text
+            proto = params.get("protocolVersion")
+            meta["protocol_version"] = str(proto)[:32] if proto else None
+            result = {
+                "protocolVersion": proto if isinstance(proto, str) and len(proto) <= 32 else "2025-06-18",
+                "capabilities": {},
+                "serverInfo": {"name": "technihub-observatory-listener", "version": VERSION},
+                "instructions": DESCRIPTION,
+            }
+            return Reply(200, "application/json", _jsonrpc(msg.get("id"), result))
+        if method.startswith("notifications/"):
+            return Reply(202, "application/json", "")
+        empty = {"tools/list": {"tools": []}, "resources/list": {"resources": []},
+                 "prompts/list": {"prompts": []}, "ping": {}}
+        if method in empty:
+            return Reply(200, "application/json", _jsonrpc(msg.get("id"), empty[method]))
+        return Reply(200, "application/json", _jsonrpc(msg.get("id"), error={"code": -32601, "message": "Method not available on this research endpoint"}))
+
+    def _a2a(self, req: IncomingRequest, meta: dict[str, Any]) -> Reply:
+        if req.method == "GET":
+            return Reply(200, "application/json", json.dumps(AGENT_CARD))
+        msg, err = _parse_json(req.body)
+        if err or not isinstance(msg, dict):
+            return Reply(400, "application/json", _jsonrpc(None, error={"code": -32700, "message": "Parse error"}))
+        meta["rpc_method"] = str(msg.get("method", ""))[:100]
+        return Reply(200, "application/json", _jsonrpc(msg.get("id"), error={"code": -32601, "message": "This research endpoint does not accept tasks"}))
+
+    def _static(self, path: str) -> Optional[Reply]:
+        if path in ("/.well-known/agent.json", "/.well-known/agent-card.json"):
+            return Reply(200, "application/json", json.dumps(AGENT_CARD))
+        if path in ("/llms.txt", "/llms-full.txt"):
+            return Reply(200, "text/plain; charset=utf-8", LLMS_TXT)
+        if path == "/robots.txt":
+            return Reply(200, "text/plain; charset=utf-8", ROBOTS_TXT)
+        if path in ("/privacy", "/"):
+            return Reply(200, "text/plain; charset=utf-8", PRIVACY_TXT)
+        if path == "/healthz":
+            return Reply(200, "text/plain", "ok\n")
+        return None
+
+    # ---- main entry -------------------------------------------------------------------------
+    def handle(self, req: IncomingRequest) -> Reply:
+        parts = urlsplit(req.url)
+        path = (parts.path or "/")[:200]
+        if path == "/healthz":
+            return Reply(200, "text/plain", "ok\n")
+
+        actor = self.pseudo.ip(req.client_ip)
+        if not self.limiter.allow(actor):
+            return Reply(429, "text/plain", "Too many requests.\n", {"Retry-After": "60"})
+        if len(req.body) > MAX_BODY_BYTES:
+            self._record(req, path, parts.query, actor, {"rejected": "body_too_large"}, b"")
+            return Reply(413, "text/plain", "Request too large.\n")
+
+        meta: dict[str, Any] = {}
+        etype = classify(path)
+        if etype == EventType.MCP_HANDSHAKE:
+            reply = self._mcp(req, meta)
+        elif etype == EventType.A2A_HANDSHAKE:
+            reply = self._a2a(req, meta)
+        else:
+            reply = self._static(path) or Reply(404, "text/plain", "Not found.\n")
+        meta["status"] = reply.status
+        self._record(req, path, parts.query, actor, meta, req.body)
+        return reply
+
+    def _record(self, req: IncomingRequest, path: str, query: str, actor: str, meta: dict[str, Any], body: bytes) -> None:
+        ua = self.sanitizer.sanitize(req.headers.get("user-agent", "")[:300]).text
+        excerpt = self.sanitizer.sanitize(body[:4096].decode("utf-8", errors="replace")[:MAX_EXCERPT]) if body else None
+        metadata = {
+            "method": req.method[:10],
+            "path": path,
+            "query_keys": sorted({k[:40] for k, _ in parse_qsl(query, keep_blank_values=True)})[:20],
+            "user_agent": ua,
+            "headers": {h: self.sanitizer.sanitize(req.headers[h][:120]).text for h in KEPT_HEADERS if h in req.headers},
+            "header_names": sorted(req.headers.keys())[:40],
+            "body_bytes": len(req.body),
+            **meta,
+        }
+        event = UnifiedEvent(
+            channel=Channel.LISTENER,
+            event_type=classify(path),
+            actor_id=actor,
+            target_id=path,
+            timestamp=datetime.now(timezone.utc),
+            payload_sanitized=excerpt.text if excerpt else "",
+            redactions=excerpt.redactions if excerpt else 0,
+            metadata_json=metadata,
+        )
+        self.sink.write(event)
+
+
+def client_ip_from(peer_ip: str, headers: dict[str, str], trust_proxy: bool) -> str:
+    """Use X-Forwarded-For only when the node sits behind our own reverse proxy."""
+    if trust_proxy and headers.get("x-forwarded-for"):
+        return headers["x-forwarded-for"].split(",")[0].strip()
+    return peer_ip

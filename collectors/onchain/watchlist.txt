@@ -1,0 +1,2 @@
+# Agent registry, escrow and payment contracts to watch on Base, one lower-case address per line.
+# Only add an address after checking it on a block explorer and recording the source in the commit message.

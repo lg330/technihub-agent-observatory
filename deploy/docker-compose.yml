@@ -67,6 +67,20 @@ services:
     depends_on:
       redis: { condition: service_healthy }
 
+  onchain-indexer:
+    build: { context: .., dockerfile: deploy/Dockerfile.collector }
+    restart: unless-stopped
+    command: ["python", "-m", "collectors.onchain.worker"]
+    env_file: ../.env
+    environment:
+      OBSERVATORY_REDIS_URL: redis://redis:6379/0
+      OBSERVATORY_STATE_DIR: /state
+      ONCHAIN_WATCHLIST: /app/collectors/onchain/watchlist.txt
+    volumes: [onchain_state:/state]
+    networks: [internal, egress]
+    depends_on:
+      redis: { condition: service_healthy }
+
   # Optional heavier database: docker compose --profile clickhouse up -d
   clickhouse:
     image: clickhouse/clickhouse-server:24.8-alpine
@@ -92,3 +106,4 @@ volumes:
   db_data: {}
   clickhouse_data: {}
   collector_state: {}
+  onchain_state: {}

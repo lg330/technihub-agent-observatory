@@ -1,0 +1,26 @@
+#cloud-config
+# Paste into "User data" when creating the server (Ubuntu 24.04 LTS).
+# The server sets itself up: firewall, Docker, the observatory code and its own random salts.
+# No secret is passed in here: the salts are generated on the server and stay there.
+package_update: true
+package_upgrade: true
+packages: [docker.io, docker-compose-v2, git, ufw, unattended-upgrades]
+write_files:
+  - path: /etc/cron.d/observatory-update
+    content: |
+      # Daily at 03:30 UTC: pull the published code and rebuild if it changed
+      30 3 * * * root cd /opt/observatory && git pull -q && docker compose -f deploy/docker-compose.yml up -d --build >> /var/log/observatory-update.log 2>&1
+runcmd:
+  - ufw allow 22/tcp
+  - ufw allow 80/tcp
+  - ufw allow 443/tcp
+  - ufw --force enable
+  - systemctl enable --now docker
+  - git clone https://github.com/lg330/technihub-agent-observatory /opt/observatory
+  - cd /opt/observatory && cp .env.example .env
+  - cd /opt/observatory && sed -i "s|^OBSERVATORY_IP_SALT=.*|OBSERVATORY_IP_SALT=$(openssl rand -hex 32)|" .env
+  - cd /opt/observatory && sed -i "s|^OBSERVATORY_RESEARCH_SALT=.*|OBSERVATORY_RESEARCH_SALT=$(openssl rand -hex 32)|" .env
+  - cd /opt/observatory && sed -i "s|^OBSERVATORY_PUBLIC_URL=.*|OBSERVATORY_PUBLIC_URL=https://observatory.technihub.net|" .env
+  - chmod 600 /opt/observatory/.env
+  - echo "OBSERVATORY_LISTENER_HOST=observatory.technihub.net" > /opt/observatory/deploy/.env
+  - cd /opt/observatory && docker compose -f deploy/docker-compose.yml up -d --build

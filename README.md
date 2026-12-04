@@ -37,8 +37,8 @@ See [docs/PRIVACY.md](docs/PRIVACY.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE
 | --- | --- | --- |
 | 1 | Unified Event Schema, sanitizer, listener node | done, tested |
 | 3 | Storage pipeline: Redis stream, consumer group, DuckDB (ClickHouse optional), Docker Compose | done, tested with a simulated stream |
-| 2 | Bluesky collector | next |
-| 4 | On-chain indexer (Base) | planned |
+| 2 | Bluesky collector: Jetstream, heuristic signals, deletions forwarded, cursor checkpoint | done, tested with sample messages |
+| 4 | On-chain indexer (Base) | next |
 | 5 | Behavioural analytics, public dashboard, dataset export | planned |
 
 ## Layout

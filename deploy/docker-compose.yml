@@ -54,13 +54,18 @@ services:
     depends_on:
       redis: { condition: service_healthy }
 
-  # Step 2 (enable once built):
-  # bluesky-collector:
-  #   build: { context: .., dockerfile: deploy/Dockerfile.collector }
-  #   command: ["python", "-m", "collectors.bluesky.worker"]
-  #   env_file: ../.env
-  #   environment: { OBSERVATORY_REDIS_URL: redis://redis:6379/0 }
-  #   networks: [internal, egress]
+  bluesky-collector:
+    build: { context: .., dockerfile: deploy/Dockerfile.collector }
+    restart: unless-stopped
+    command: ["python", "-m", "collectors.bluesky.worker"]
+    env_file: ../.env
+    environment:
+      OBSERVATORY_REDIS_URL: redis://redis:6379/0
+      OBSERVATORY_STATE_DIR: /state
+    volumes: [collector_state:/state]
+    networks: [internal, egress]
+    depends_on:
+      redis: { condition: service_healthy }
 
   # Optional heavier database: docker compose --profile clickhouse up -d
   clickhouse:
@@ -79,9 +84,11 @@ services:
 networks:
   edge: {}
   internal: { internal: true }
+  egress: {}   # outbound internet for collectors only
 
 volumes:
   caddy_data: {}
   redis_data: {}
   db_data: {}
   clickhouse_data: {}
+  collector_state: {}

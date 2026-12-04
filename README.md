@@ -36,8 +36,8 @@ See [docs/PRIVACY.md](docs/PRIVACY.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE
 | Step | Module | State |
 | --- | --- | --- |
 | 1 | Unified Event Schema, sanitizer, listener node | done, tested |
-| 3 | Storage pipeline (queue, database, consumer) | next |
-| 2 | Bluesky collector | planned |
+| 3 | Storage pipeline: Redis stream, consumer group, DuckDB (ClickHouse optional), Docker Compose | done, tested with a simulated stream |
+| 2 | Bluesky collector | next |
 | 4 | On-chain indexer (Base) | planned |
 | 5 | Behavioural analytics, public dashboard, dataset export | planned |
 
@@ -62,6 +62,18 @@ docs/
 pip install -r requirements.txt
 python -m pytest
 ```
+
+## Deploy (one server)
+
+```
+cp .env.example .env                       # salts, public URL
+export OBSERVATORY_LISTENER_HOST=listener.example.org
+docker compose -f deploy/docker-compose.yml up -d --build
+# heavier database later: docker compose -f deploy/docker-compose.yml --profile clickhouse up -d
+```
+
+Only the reverse proxy (ports 80 and 443) is reachable from outside. Redis, the processor and the
+database sit on an internal network with no internet access.
 
 ## Run the listener locally
 

@@ -1,0 +1,142 @@
+"""Batch consumer for stream:agent_events (Redis Streams consumer group).
+
+Guarantees:
+- An entry is acknowledged (XACK) only after its batch is safely written, so a crash means a
+  retry, never a loss. Entries left pending by a crashed worker are reclaimed (XAUTOCLAIM).
+- Events are validated against the Unified Event Schema. Anything malformed goes to a
+  dead-letter stream instead of blocking the pipeline.
+- DELETION events remove the original content (matched by source_ref) before anything else.
+
+Run: python -m processor.consumer
+"""
+from __future__ import annotations
+
+import json
+import logging
+import os
+import signal
+import socket
+from dataclasses import dataclass, field
+
+from pydantic import ValidationError
+
+from observatory.core.schema import UnifiedEvent
+
+STREAM = "stream:agent_events"
+DEAD_LETTER = "stream:agent_events:dead"
+GROUP = "processor"
+
+log = logging.getLogger("observatory.processor")
+
+
+@dataclass
+class BatchResult:
+    read: int = 0
+    stored: int = 0
+    deleted: int = 0
+    edges: int = 0
+    dead: int = 0
+    acked: int = 0
+    errors: list[str] = field(default_factory=list)
+
+
+def _decode(v):
+    return v.decode() if isinstance(v, (bytes, bytearray)) else v
+
+
+class StreamConsumer:
+    def __init__(self, redis_client, store, group: str = GROUP, consumer: str | None = None,
+                 batch_size: int = 500, block_ms: int = 5000, reclaim_idle_ms: int = 60_000):
+        self.r = redis_client
+        self.store = store
+        self.group = group
+        self.consumer = consumer or f"{socket.gethostname()}-{os.getpid()}"
+        self.batch_size = batch_size
+        self.block_ms = block_ms
+        self.reclaim_idle_ms = reclaim_idle_ms
+        self._stop = False
+
+    def ensure_group(self) -> None:
+        try:
+            self.r.xgroup_create(STREAM, self.group, id="0", mkstream=True)
+        except Exception as exc:  # BUSYGROUP: already exists
+            if "BUSYGROUP" not in str(exc):
+                raise
+
+    def _reclaim(self) -> list:
+        try:
+            res = self.r.xautoclaim(STREAM, self.group, self.consumer, self.reclaim_idle_ms, "0-0", count=self.batch_size)
+        except Exception as exc:
+            log.warning("xautoclaim failed: %s", exc)
+            return []
+        return res[1] if res and len(res) > 1 else []
+
+    def _read(self) -> list:
+        res = self.r.xreadgroup(self.group, self.consumer, {STREAM: ">"}, count=self.batch_size, block=self.block_ms)
+        entries = []
+        for _stream, items in res or []:
+            entries.extend(items)
+        return entries
+
+    def process(self, entries: list) -> BatchResult:
+        out = BatchResult(read=len(entries))
+        if not entries:
+            return out
+        valid: list[UnifiedEvent] = []
+        ids, dead_ids = [], []
+        for entry_id, fields in entries:
+            entry_id = _decode(entry_id)
+            raw = {_decode(k): _decode(v) for k, v in (fields or {}).items()}.get("event")
+            try:
+                valid.append(UnifiedEvent.model_validate_json(raw or ""))
+                ids.append(entry_id)
+            except (ValidationError, ValueError, TypeError) as exc:
+                self.r.xadd(DEAD_LETTER, {"entry_id": entry_id, "error": str(exc)[:500], "raw": (raw or "")[:4000]},
+                            maxlen=100_000, approximate=True)
+                dead_ids.append(entry_id)
+        deletions = [e.source_ref for e in valid if e.event_type == "deletion" and e.source_ref]
+        try:
+            out.deleted = self.store.apply_deletions(deletions)
+            out.stored = self.store.insert_events(valid)
+            out.edges = self.store.insert_edges(valid)
+        except Exception as exc:  # leave entries pending; they will be retried/reclaimed
+            out.errors.append(str(exc))
+            log.exception("store write failed; batch left pending")
+            if dead_ids:
+                self.r.xack(STREAM, self.group, *dead_ids)
+                out.acked = len(dead_ids)
+            out.dead = len(dead_ids)
+            return out
+        to_ack = ids + dead_ids
+        if to_ack:
+            self.r.xack(STREAM, self.group, *to_ack)
+        out.acked, out.dead = len(to_ack), len(dead_ids)
+        return out
+
+    def run_once(self) -> BatchResult:
+        entries = self._reclaim() or self._read()
+        return self.process(entries)
+
+    def run_forever(self) -> None:
+        self.ensure_group()
+        signal.signal(signal.SIGTERM, lambda *_: setattr(self, "_stop", True))
+        signal.signal(signal.SIGINT, lambda *_: setattr(self, "_stop", True))
+        while not self._stop:
+            res = self.run_once()
+            if res.read:
+                log.info("batch read=%d stored=%d deleted=%d edges=%d dead=%d acked=%d",
+                         res.read, res.stored, res.deleted, res.edges, res.dead, res.acked)
+
+
+def main() -> None:
+    import redis  # type: ignore
+
+    from processor.stores import store_from_env
+
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    client = redis.Redis.from_url(os.environ.get("OBSERVATORY_REDIS_URL", "redis://localhost:6379/0"))
+    StreamConsumer(client, store_from_env()).run_forever()
+
+
+if __name__ == "__main__":
+    main()

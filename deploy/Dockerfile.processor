@@ -1,0 +1,8 @@
+FROM python:3.12-slim
+RUN useradd --create-home --uid 10001 app
+WORKDIR /app
+RUN pip install --no-cache-dir pydantic redis duckdb clickhouse-connect
+COPY observatory ./observatory
+COPY processor ./processor
+USER app
+CMD ["python", "-m", "processor.consumer"]

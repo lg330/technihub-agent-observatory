@@ -1,0 +1,87 @@
+# One small server. Only Caddy is reachable from outside; everything else is on internal networks.
+name: agent-observatory
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      OBSERVATORY_LISTENER_HOST: ${OBSERVATORY_LISTENER_HOST:?set the listener host name}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    networks: [edge]
+    depends_on:
+      listener-api: { condition: service_healthy }
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "512mb", "--maxmemory-policy", "noeviction"]
+    volumes: [redis_data:/data]
+    networks: [internal]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      retries: 5
+
+  listener-api:
+    build: { context: .., dockerfile: deploy/Dockerfile.listener }
+    restart: unless-stopped
+    env_file: ../.env
+    environment:
+      OBSERVATORY_REDIS_URL: redis://redis:6379/0
+      OBSERVATORY_TRUST_PROXY: "1"
+    read_only: true
+    networks: [edge, internal]
+    depends_on:
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz')"]
+      interval: 15s
+      retries: 5
+
+  stream-processor:
+    build: { context: .., dockerfile: deploy/Dockerfile.processor }
+    restart: unless-stopped
+    env_file: ../.env
+    environment:
+      OBSERVATORY_REDIS_URL: redis://redis:6379/0
+      OBSERVATORY_DB: /data/observatory.duckdb
+    volumes: [db_data:/data]
+    networks: [internal]
+    depends_on:
+      redis: { condition: service_healthy }
+
+  # Step 2 (enable once built):
+  # bluesky-collector:
+  #   build: { context: .., dockerfile: deploy/Dockerfile.collector }
+  #   command: ["python", "-m", "collectors.bluesky.worker"]
+  #   env_file: ../.env
+  #   environment: { OBSERVATORY_REDIS_URL: redis://redis:6379/0 }
+  #   networks: [internal, egress]
+
+  # Optional heavier database: docker compose --profile clickhouse up -d
+  clickhouse:
+    image: clickhouse/clickhouse-server:24.8-alpine
+    profiles: ["clickhouse"]
+    restart: unless-stopped
+    volumes:
+      - clickhouse_data:/var/lib/clickhouse
+      - ./clickhouse/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    networks: [internal]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8123/ping"]
+      interval: 15s
+      retries: 5
+
+networks:
+  edge: {}
+  internal: { internal: true }
+
+volumes:
+  caddy_data: {}
+  redis_data: {}
+  db_data: {}
+  clickhouse_data: {}

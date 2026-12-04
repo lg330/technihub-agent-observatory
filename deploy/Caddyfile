@@ -1,0 +1,13 @@
+# Automatic HTTPS. Replace the host name with the listener's own subdomain before deploying.
+{$OBSERVATORY_LISTENER_HOST} {
+    encode gzip
+    request_body {
+        max_size 16KB
+    }
+    reverse_proxy listener-api:8080 {
+        header_up X-Forwarded-For {remote_host}
+    }
+    log {
+        output discard
+    }
+}

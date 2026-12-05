@@ -18,19 +18,21 @@ SITE_URL = "https://radar.technihub.net/"
 
 TOOLS: list[dict[str, Any]] = [
     {"name": "radar_outlook",
-     "description": "Today's AI outlook from TechniHub's public AI Radar: a one-word summary, the reason and the main lines.",
+     "description": "Today's AI outlook from TechniHub's public AI Radar: a one-word summary, the reason and the main lines. Takes no arguments.",
      "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
      "annotations": {"readOnlyHint": True, "openWorldHint": False}},
     {"name": "radar_recent_changes",
      "description": "The most recent changes tracked by TechniHub's public AI Radar (models, services, outages, rules).",
-     "inputSchema": {"type": "object", "properties": {"limit": {"type": "integer", "minimum": 1, "maximum": 20,
-                                                                 "default": 10}},
+     "inputSchema": {"type": "object", "properties": {"limit": {
+         "type": "integer", "minimum": 1, "maximum": 20, "default": 10,
+         "description": "How many of the most recent changes to return, newest first (1 to 20, default 10)."}},
                      "additionalProperties": False},
      "annotations": {"readOnlyHint": True, "openWorldHint": False}},
     {"name": "ai_security_advisories",
      "description": "Recent public security advisories related to AI software, as listed on TechniHub's AI Radar.",
-     "inputSchema": {"type": "object", "properties": {"limit": {"type": "integer", "minimum": 1, "maximum": 15,
-                                                                 "default": 5}},
+     "inputSchema": {"type": "object", "properties": {"limit": {
+         "type": "integer", "minimum": 1, "maximum": 15, "default": 5,
+         "description": "How many of the most recent advisories to return, newest first (1 to 15, default 5)."}},
                      "additionalProperties": False},
      "annotations": {"readOnlyHint": True, "openWorldHint": False}},
 ]

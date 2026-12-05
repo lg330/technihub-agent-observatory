@@ -13,6 +13,7 @@ services:
       OBSERVATORY_LISTENER_HOST: ${OBSERVATORY_LISTENER_HOST:?set the listener host name}
       OBSERVATORY_EXTRA_HOSTS: ${OBSERVATORY_EXTRA_HOSTS:-}
       OBSERVATORY_LOG_SNIPPET: ${OBSERVATORY_LOG_SNIPPET:-/etc/caddy/snippets/log-discard.caddy}
+      OBSERVATORY_ROUTES_SNIPPET: ${OBSERVATORY_ROUTES_SNIPPET:-/etc/caddy/snippets/routes-none.caddy}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ./caddy:/etc/caddy/snippets:ro

@@ -12,6 +12,8 @@
         header Cache-Control "public, max-age=300"
         file_server
     }
+    # Optional extra routes for a deployment (deploy/caddy/), e.g. a local analysis service's intake.
+    import {$OBSERVATORY_ROUTES_SNIPPET:/etc/caddy/snippets/routes-none.caddy}
     handle {
         reverse_proxy listener-api:8080 {
             header_up X-Forwarded-For {remote_host}

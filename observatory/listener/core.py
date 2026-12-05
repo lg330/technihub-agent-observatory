@@ -82,6 +82,11 @@ Automated programs: a daily summary per automated program (its name or identifie
 whether it signed its requests and counts of what it did) is kept for up to two years, without visitor
 tokens, request paths or IP addresses. Visits that look like people are never included.
 
+Payment wallets: when an automated program pays through a web payment protocol (such as x402), or its
+builder declares its wallet in the Agent check, only a one-way code of the paying wallet is kept, made
+with a secret key, never the wallet address; it becomes part of that program's summary and may be
+related to the wallet's public payment history.
+
 Agent check (/agent-check/): an identity self-test for AI agent builders. For each check request it
 records the user agent, which standard headers were sent (as a short code), the network kind and the
 outcome of the Web Bot Auth signature check, never the signed values, and, only if the builder adds them, the names of

@@ -42,21 +42,36 @@ def _events_for_day(con, day) -> list[UnifiedEvent]:
 def run_once(store) -> dict:
     con = store.con
     now = datetime.now(timezone.utc)
-    alerts = []
+    alerts, timing = [], {}
+    t = time.monotonic()
+
+    def lap(name):
+        nonlocal t
+        timing[name] = round(time.monotonic() - t, 1)
+        t = time.monotonic()
+
     for window in WINDOWS:
-        alerts.extend(run_all(fetch_edges(con, window, now), window))
+        edges = fetch_edges(con, window, now)
+        lap(f"fetch_{window}")
+        alerts.extend(run_all(edges, window))
+        lap(f"detect_{window}({len(edges)})")
     if alerts:
         con.executemany("INSERT INTO behavioral_alerts VALUES (?,?,?,?,?,?,?,?)",
                         [(a.alert_id, a.detector, a.window, a.actor_ids, a.score, a.label, json.dumps(a.evidence), a.created_at)
                          for a in alerts])
     today = now.date()
+    lap("insert_alerts")
     events = _events_for_day(con, today)
+    lap("load_events")
     INTERNAL_DIR.mkdir(parents=True, exist_ok=True)
     (INTERNAL_DIR / "entity_clusters.json").write_text(json.dumps(CrossChannelResolver().run(events)))  # never published
+    lap("cross_channel")
     summary = export_day(events, [a for a in alerts if a.window == "24h"], today, PUBLIC_DIR)
+    lap("export")
     store.purge_older_than(RETENTION_DAYS)
     con.execute(f"DELETE FROM behavioral_alerts WHERE created_at < now() - INTERVAL {RETENTION_DAYS} DAY")
-    log.info("alerts=%d events_today=%d", len(alerts), len(events))
+    lap("purge")
+    log.info("alerts=%d events_today=%d timing_s=%s", len(alerts), len(events), timing)
     return summary
 
 

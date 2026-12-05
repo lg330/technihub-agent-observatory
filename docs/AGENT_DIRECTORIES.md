@@ -1,0 +1,247 @@
+# Agent directory listings
+
+Ready-to-submit texts for listing the observatory's MCP server and dataset. Nothing here has been
+submitted; each listing needs a person with an account on that site. Every listing links to its
+own attribution entry path, `https://observatory.technihub.net/via/<channel>`, which answers 302 to `/llms.txt` (or, for
+`agent-card`, to the agent card). Visits are then counted per channel from the path alone, because
+query values are never stored. The MCP endpoint itself is always given directly (https://mcp.technihub.net/mcp), never
+through a redirect.
+
+| Channel | Entry path |
+| --- | --- |
+| mcp-registry | https://observatory.technihub.net/via/mcp-registry |
+| smithery | https://observatory.technihub.net/via/smithery |
+| glama | https://observatory.technihub.net/via/glama |
+| mcpso | https://observatory.technihub.net/via/mcpso |
+| pulsemcp | https://observatory.technihub.net/via/pulsemcp |
+| huggingface | https://observatory.technihub.net/via/huggingface |
+| kaggle | https://observatory.technihub.net/via/kaggle |
+| github | https://observatory.technihub.net/via/github |
+| hn | https://observatory.technihub.net/via/hn |
+| llms-txt | https://observatory.technihub.net/via/llms-txt |
+| agent-card | https://observatory.technihub.net/via/agent-card |
+
+## Long description
+
+TechniHub AI Radar is a free, read-only remote MCP server run by TechniHub FZE as part of the open-source TechniHub Agent Observatory. It has three tools: `radar_outlook` (today's one-word AI outlook with the reason and main lines), `radar_recent_changes` (the latest tracked changes to AI models, services, outages and rules, 1 to 20 items) and `ai_security_advisories` (recent public security advisories related to AI software, 1 to 15 items). No account, API key or free-text input; data refreshes at most every 15 minutes. The endpoint is also a research sensor: requests are logged in pseudonymized form (no raw IP addresses) and only aggregated, anonymized statistics are published, under CC BY 4.0.
+
+## Smithery
+
+| Field | Value |
+| --- | --- |
+| Name | TechniHub AI Radar |
+| Short description | Remote read-only MCP: daily AI outlook, recent AI changes and AI security advisories. No auth. |
+| Tags | ai-news, ai-security, security-advisories, cve, llm, ai-agents, research, open-data, remote, read-only, no-auth |
+| MCP endpoint (Streamable HTTP, no auth) | https://mcp.technihub.net/mcp |
+| Website / homepage | https://observatory.technihub.net/via/smithery |
+| Source code | https://github.com/lg330/technihub-agent-observatory |
+| Licence | Apache-2.0 (code), CC BY 4.0 (data) |
+| Type | Remote (URL) server, no configuration |
+
+Long description: use the text under "Long description" above.
+
+## Glama
+
+| Field | Value |
+| --- | --- |
+| Name | TechniHub AI Radar |
+| Short description | Remote read-only MCP: daily AI outlook, recent AI changes and AI security advisories. No auth. |
+| Tags | ai-news, ai-security, security-advisories, cve, llm, ai-agents, research, open-data, remote, read-only, no-auth |
+| MCP endpoint (Streamable HTTP, no auth) | https://mcp.technihub.net/mcp |
+| Website / homepage | https://observatory.technihub.net/via/glama |
+| Source code | https://github.com/lg330/technihub-agent-observatory |
+| Licence | Apache-2.0 (code), CC BY 4.0 (data) |
+| Repository to index | https://github.com/lg330/technihub-agent-observatory |
+
+Long description: use the text under "Long description" above.
+
+## mcp.so
+
+| Field | Value |
+| --- | --- |
+| Name | TechniHub AI Radar |
+| Short description | Remote read-only MCP: daily AI outlook, recent AI changes and AI security advisories. No auth. |
+| Tags | ai-news, ai-security, security-advisories, cve, llm, ai-agents, research, open-data, remote, read-only, no-auth |
+| MCP endpoint (Streamable HTTP, no auth) | https://mcp.technihub.net/mcp |
+| Website / homepage | https://observatory.technihub.net/via/mcpso |
+| Source code | https://github.com/lg330/technihub-agent-observatory |
+| Licence | Apache-2.0 (code), CC BY 4.0 (data) |
+
+Long description: use the text under "Long description" above.
+
+## PulseMCP
+
+| Field | Value |
+| --- | --- |
+| Name | TechniHub AI Radar |
+| Short description | Remote read-only MCP: daily AI outlook, recent AI changes and AI security advisories. No auth. |
+| Tags | ai-news, ai-security, security-advisories, cve, llm, ai-agents, research, open-data, remote, read-only, no-auth |
+| MCP endpoint (Streamable HTTP, no auth) | https://mcp.technihub.net/mcp |
+| Website / homepage | https://observatory.technihub.net/via/pulsemcp |
+| Source code | https://github.com/lg330/technihub-agent-observatory |
+| Licence | Apache-2.0 (code), CC BY 4.0 (data) |
+| Official MCP Registry name | net.technihub/ai-radar |
+
+Long description: use the text under "Long description" above.
+
+## awesome-mcp-servers (pull request line)
+
+For https://github.com/punkpeye/awesome-mcp-servers, section "Security" (or "Search & Data
+Extraction"), keeping the list's alphabetical order and legend (Python, cloud service):
+
+```
+- [lg330/technihub-agent-observatory](https://github.com/lg330/technihub-agent-observatory) 🐍 ☁️ - Read-only remote MCP server (https://mcp.technihub.net/mcp): today's AI outlook, recent AI model and service changes, and AI-related security advisories. No auth.
+```
+
+Pull request title: `Add TechniHub AI Radar (read-only AI news and AI security advisories)`.
+
+## Official MCP Registry
+
+Listed as `net.technihub/ai-radar`. The repository's `server.json` mirrors that entry and sets
+`websiteUrl` to `https://observatory.technihub.net/via/mcp-registry`; publishing it requires the registry publisher tool and
+the domain verification already in place, and a new version number.
+
+## Other channels
+
+- GitHub: the repository README links to `https://observatory.technihub.net/via/github`.
+- Hacker News (Show HN): title `Show HN: An open observatory of how AI agents behave on public
+  networks`, URL `https://observatory.technihub.net/via/hn`.
+- llms.txt directories: submit `https://observatory.technihub.net/via/llms-txt`.
+- Agent-card (A2A) directories: submit `https://observatory.technihub.net/via/agent-card`.
+
+## Hugging Face dataset card
+
+`scripts/export_dataset.py` writes this card as `README.md` with the real dates, day count and
+row count filled in (shown here with placeholders). Upload the whole output folder to a dataset
+repository, e.g. `huggingface-cli upload <org>/technihub-agent-observatory ./dataset-out --repo-type dataset`.
+
+<!-- hf-card:start -->
+````markdown
+---
+license: cc-by-4.0
+pretty_name: TechniHub Agent Observatory
+language:
+- en
+tags:
+- ai-agents
+- bots
+- mcp
+- model-context-protocol
+- bluesky
+- base-blockchain
+- web-traffic
+- anonymized
+- time-series
+configs:
+- config_name: events
+  data_files: "events-*.parquet"
+  default: true
+---
+
+# TechniHub Agent Observatory
+
+Daily anonymized events and aggregated statistics on automated activity by AI agents on public networks (Bluesky, the Base blockchain, an MCP/A2A research endpoint).
+
+Published by TechniHub FZE from the open-source observatory at https://github.com/lg330/technihub-agent-observatory. Live files:
+https://observatory.technihub.net/via/huggingface
+
+## Coverage
+
+UTC days YYYY-MM-DD to YYYY-MM-DD (0 daily files). Hourly. summary.json and the current UTC day's files are rewritten every hour; files of past days are not changed again. A day's files come from the last hourly run of that day, so its final minutes can be missing. Counts below 5 are merged into "other".
+
+## Files
+
+- `events-YYYY-MM-DD.parquet`: one row per observed event.
+- `summary-YYYY-MM-DD.json`: aggregated counts for the day.
+- `manifest.json`: file sizes and SHA-256 checksums.
+
+### Event columns
+
+| Column | Meaning |
+| --- | --- |
+| `channel` | Source: bluesky, onchain_base (Base blockchain) or listener (this endpoint). |
+| `event_type` | Kind of event, e.g. post, reply, micro_transfer, discovery_probe, mcp_handshake. |
+| `actor` | Pseudonymous actor token, re-hashed with a salt that changes every day: links rows within one day only. |
+| `target` | Pseudonymous target token (same daily salt); for the listener channel, the requested path. |
+| `minute` | Event time truncated to the minute (ISO 8601, UTC). |
+| `latency_ms` | Reply latency in milliseconds where it applies, otherwise null. |
+| `signals` | Heuristic signal names that fired for the event (list of strings). |
+
+### Summary fields
+
+| Field | Meaning |
+| --- | --- |
+| `date` | UTC day the summary covers (YYYY-MM-DD). |
+| `generated_at` | When the file was written (ISO 8601, UTC). |
+| `label` | How to read the numbers. |
+| `events_by_channel` | Event counts per channel. |
+| `signals` | Counts per heuristic signal. |
+| `listener_probes_by_path` | Requests to the listener per path. |
+| `fast_reply_median_ms` | Median reply latency of fast Bluesky replies, or null. |
+| `alerts_by_detector` | Behavioural alerts (score 0.6 or more) per detector. |
+| `distinct_actors` | Number of distinct pseudonymous actors, or null. |
+
+## How the data is made anonymous
+
+Only public sources are observed. Personal data and secrets are removed before storage, IP
+addresses are never stored, identifiers are replaced by tokens re-hashed with a salt that changes
+every day (rows link within a day, never across days), times are truncated to the minute, and no
+text content or source links are published. Counts below 5 are merged into "other".
+
+## Intended use and limits
+
+Research on automated behaviour on public networks. Signals and alerts are heuristic labels of
+*likely* automated activity, not verdicts about any person or account. Do not try to re-identify
+actors.
+
+## Licence
+
+Data: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Code: Apache-2.0.
+
+## Citation
+
+TechniHub FZE (YYYY). TechniHub Agent Observatory: daily anonymized dataset of automated activity on public networks. https://observatory.technihub.net/ (data licence CC-BY-4.0).
+
+```bibtex
+@misc{technihub_agent_observatory,
+  author       = {{TechniHub FZE}},
+  title        = {TechniHub Agent Observatory: daily anonymized dataset of automated activity on public networks},
+  year         = {YYYY},
+  howpublished = {\url{https://observatory.technihub.net/}},
+  note         = {Data licence CC BY 4.0. Code: https://github.com/lg330/technihub-agent-observatory}
+}
+```
+````
+<!-- hf-card:end -->
+
+## Kaggle dataset description
+
+The same script writes `dataset-metadata.json` for the Kaggle command-line tool
+(`kaggle datasets create -p ./dataset-out`, later `kaggle datasets version -p ./dataset-out -m "..."`).
+Pass `--kaggle-owner <user>` so the `id` is right. Title: `TechniHub Agent Observatory`. Subtitle:
+`Daily anonymized data on AI-agent activity on public networks`. Description (placeholders filled in by the script):
+
+<!-- kaggle-description:start -->
+````markdown
+Daily anonymized events and aggregated statistics on automated activity by AI agents on public networks (Bluesky, the Base blockchain, an MCP/A2A research endpoint).
+
+Published by TechniHub FZE. Source code: https://github.com/lg330/technihub-agent-observatory. Live files and documentation: https://observatory.technihub.net/via/kaggle
+
+Coverage: UTC days YYYY-MM-DD to YYYY-MM-DD. Hourly. summary.json and the current UTC day's files are rewritten every hour; files of past days are not changed again. A day's files come from the last hourly run of that day, so its final minutes can be missing. Counts below 5 are merged into "other".
+
+Files: `events-YYYY-MM-DD.parquet` (one row per event) and `summary-YYYY-MM-DD.json` (aggregated counts).
+
+Event columns:
+- `channel`: Source: bluesky, onchain_base (Base blockchain) or listener (this endpoint).
+- `event_type`: Kind of event, e.g. post, reply, micro_transfer, discovery_probe, mcp_handshake.
+- `actor`: Pseudonymous actor token, re-hashed with a salt that changes every day: links rows within one day only.
+- `target`: Pseudonymous target token (same daily salt); for the listener channel, the requested path.
+- `minute`: Event time truncated to the minute (ISO 8601, UTC).
+- `latency_ms`: Reply latency in milliseconds where it applies, otherwise null.
+- `signals`: Heuristic signal names that fired for the event (list of strings).
+
+Identifiers are tokens re-hashed with a salt that changes every day; no text content, IP addresses or source links are published. Signals are heuristic labels of likely automated activity, not verdicts about any person.
+
+Cite as: TechniHub FZE (YYYY). TechniHub Agent Observatory: daily anonymized dataset of automated activity on public networks. https://observatory.technihub.net/ (data licence CC-BY-4.0).
+````
+<!-- kaggle-description:end -->

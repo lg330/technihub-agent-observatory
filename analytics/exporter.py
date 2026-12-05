@@ -3,6 +3,7 @@ event dataset (JSONL, plus Parquet when pyarrow is installed).
 
 What leaves the server:
 - summary.json: counts and distributions only, no identifiers of any kind;
+- index.json: the names of the daily files that exist (no content);
 - dataset: one row per event with identifiers re-hashed under a salt that changes every export day
   (so rows link within a day, never across days or back to the raw database), timestamps
   truncated to the minute, and NO text payload and NO source reference.
@@ -13,6 +14,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 from collections import Counter
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -83,6 +85,25 @@ def summary(events: list[UnifiedEvent], alerts: list[BehavioralAlert], day: date
     }
 
 
+DAILY_FILE = re.compile(r"^(summary|events)-(\d{4}-\d{2}-\d{2})\.(json|jsonl|parquet)$")
+
+
+def write_index(out_dir: Path) -> dict:
+    """index.json: which daily files exist, newest day first (the file server has no directory listing)."""
+    days: dict[str, list[str]] = {}
+    for p in out_dir.iterdir():
+        m = DAILY_FILE.match(p.name)
+        if m and p.is_file():
+            days.setdefault(m.group(2), []).append(p.name)
+    index = {
+        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "latest": "summary.json",
+        "days": [{"date": d, "files": sorted(days[d])} for d in sorted(days, reverse=True)],
+    }
+    (out_dir / "index.json").write_text(json.dumps(index, indent=2))
+    return index
+
+
 def export_day(events: list[UnifiedEvent], alerts: list[BehavioralAlert], day: date, out_dir: Path = PUBLIC_DIR) -> dict:
     out_dir.mkdir(parents=True, exist_ok=True)
     s = summary(events, alerts, day)
@@ -98,4 +119,5 @@ def export_day(events: list[UnifiedEvent], alerts: list[BehavioralAlert], day: d
         pq.write_table(pa.Table.from_pylist(rows), out_dir / f"events-{day.isoformat()}.parquet")
     except ImportError:
         pass
+    write_index(out_dir)
     return s

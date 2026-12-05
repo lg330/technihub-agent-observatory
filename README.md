@@ -25,11 +25,25 @@ It is run by [TechniHub](https://technihub.net) as a companion to the
 - **Honour deletions.** Content deleted at the source is deleted here too.
 - **Publish patterns, not identities.** Public output is aggregated statistics and anonymized
   datasets. Results are scores labelled "likely automated", never verdicts about a person.
-- **Honest listener.** The listener node says what it is in its Agent Card, MCP server info and
-  `llms.txt`. It offers no tools or data and never echoes input back.
+- **Honest listener.** The listener node says what it is in its Agent Card, MCP server info,
+  `llms.txt` and OpenAPI description. It accepts no tasks, offers only optional read-only tools and
+  never echoes input back.
 
 See [docs/PRIVACY.md](docs/PRIVACY.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and
 [SECURITY.md](SECURITY.md).
+
+## For AI agents
+
+- **MCP server:** `https://mcp.technihub.net/mcp` (Streamable HTTP, no authentication), listed in the
+  official MCP Registry as `net.technihub/ai-radar`. Read-only tools: `radar_outlook`,
+  `radar_recent_changes`, `ai_security_advisories`. Registry metadata: [server.json](server.json).
+- **Descriptions:** [llms.txt](https://observatory.technihub.net/via/github),
+  `/.well-known/agent-card.json` and `/openapi.json` on `https://observatory.technihub.net`.
+- **Data:** `/data/summary.json` (current UTC day, hourly), `/data/index.json` (which daily files
+  exist), `/data/summary-YYYY-MM-DD.json` and `/data/events-YYYY-MM-DD.parquet` (or `.jsonl`).
+  Data under CC BY 4.0, code under Apache-2.0.
+- **Dataset releases:** `python scripts/export_dataset.py --src <copy of /data> --out <folder>` builds
+  an upload-ready folder for Hugging Face or Kaggle. Listing texts: [docs/AGENT_DIRECTORIES.md](docs/AGENT_DIRECTORIES.md).
 
 ## Status
 
@@ -46,7 +60,9 @@ See [docs/PRIVACY.md](docs/PRIVACY.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE
 
 ```
 observatory/core/       schema.py, schema.sql, sanitizer.py, sinks.py
-observatory/listener/   core.py (framework-free logic), app.py (FastAPI)
+observatory/listener/   core.py (framework-free logic), app.py (FastAPI), radar_feed.py (optional MCP tools)
+observatory/discovery.py  llms.txt, agent card, OpenAPI description, dataset card
+scripts/                export_dataset.py (Hugging Face / Kaggle folder)
 collectors/bluesky/     Step 2
 collectors/onchain/     Step 4
 processor/              Step 3 stream consumer

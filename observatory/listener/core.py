@@ -8,6 +8,7 @@ It never echoes request content back and stores only sanitized excerpts.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import threading
 import time
@@ -18,6 +19,8 @@ from urllib.parse import urlsplit, parse_qsl
 
 from ..core.sanitizer import Pseudonymizer, Sanitizer
 from ..core.schema import Channel, EventType, UnifiedEvent
+
+log = logging.getLogger("observatory.listener")
 
 VERSION = "0.1.0"
 MAX_BODY_BYTES = 16 * 1024
@@ -290,7 +293,10 @@ class ListenerNode:
             redactions=excerpt.redactions if excerpt else 0,
             metadata_json=metadata,
         )
-        self.sink.write(event)
+        try:
+            self.sink.write(event)
+        except Exception as exc:  # recording is best effort: never fail the visitor's request over it
+            log.warning("event not recorded: %s", type(exc).__name__)
 
 
 def client_ip_from(peer_ip: str, headers: dict[str, str], trust_proxy: bool) -> str:

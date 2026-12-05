@@ -71,6 +71,11 @@ analysis service on this server, which replaces addresses with daily-changing to
 anything is stored. Anonymized patterns (never personal data or request content) may be used to
 improve TechniHub's commercial agent-detection products.
 
+Agent check (/agent-check/): an identity self-test for AI agent builders. For each check request it
+records the user agent, which standard headers were sent (as a short code) and the outcome of the Web
+Bot Auth signature check, never the signed values. No IP addresses are stored; results are kept 30
+days and used to improve agent identification.
+
 Questions or deletion requests: https://technihub.net/contact/
 """
 

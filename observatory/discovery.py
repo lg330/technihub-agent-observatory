@@ -113,6 +113,14 @@ def llms_txt(base_url: str, mcp_url: str, description: str, feed: bool) -> str:
             "",
         ]
     lines += [
+        "## Agent check: is your AI agent recognised correctly?",
+        "",
+        "Free identity self-test for AI agent builders. Point your agent at "
+        f"{b}/agent-check/start. It fetches three addresses, and you get a report of what websites see: "
+        "the name your agent shows, whether its Web Bot Auth signature verifies, and whether its identity "
+        "stays consistent. Verified agents receive a TechniHub agent ID. The report covers identity only. "
+        "No IP addresses are stored; results are kept 30 days and used to improve agent identification.",
+        "",
         "## Data",
         "",
         f"- [summary.json]({b}/data/summary.json): aggregated counts for the current UTC day",

@@ -1,7 +1,7 @@
 """Active Listener Node logic, kept free of any web framework so it can be tested anywhere.
 
-The node is honest about what it is: its Agent Card, MCP server info and llms.txt all say it is a
-research endpoint that logs requests in pseudonymized form. By default it offers no tools, data
+The node is honest about what it is: its Agent Card, MCP server info, llms.txt and OpenAPI
+description (built in observatory/discovery.py) all say it is a research endpoint that logs requests in pseudonymized form. By default it offers no tools, data
 or tasks; optionally (RadarFeed) it offers a small read-only feed of TechniHub's public AI Radar.
 It never echoes request content back and stores only sanitized excerpts.
 """
@@ -19,6 +19,7 @@ from urllib.parse import urlsplit, parse_qsl
 
 from ..core.sanitizer import Pseudonymizer, Sanitizer
 from ..core.schema import Channel, EventType, UnifiedEvent
+from .. import discovery
 
 log = logging.getLogger("observatory.listener")
 
@@ -35,45 +36,16 @@ DISCOVERY_PATHS = {
 }
 KEPT_HEADERS = ("accept", "content-type", "accept-language", "accept-encoding")
 
+MCP_URL = os.environ.get("OBSERVATORY_MCP_URL", "").strip() or PUBLIC_BASE_URL.rstrip("/") + "/mcp"
+
 DESCRIPTION = ("Public research endpoint run by TechniHub to study how AI agents discover services. "
                "Requests to this host are logged in pseudonymized form (no raw IP addresses are stored). "
-               "No tools, data or tasks are offered.")
+               "No tools or tasks are offered; aggregated research data is published under /data/.")
 DESCRIPTION_WITH_FEED = ("Public research endpoint run by TechniHub to study how AI agents discover and use services. "
                          "Its MCP endpoint offers a small read-only feed from TechniHub's public AI Radar "
                          "(today's AI outlook, recent changes, AI security advisories). Requests to this host are "
-                         "logged in pseudonymized form (no raw IP addresses are stored). No tasks are accepted.")
-
-AGENT_CARD: dict[str, Any] = {
-    "name": "TechniHub Agent Observatory listener",
-    "description": DESCRIPTION,
-    "url": PUBLIC_BASE_URL.rstrip("/") + "/a2a",
-    "version": VERSION,
-    "provider": {"organization": "TechniHub", "url": "https://technihub.net"},
-    "documentationUrl": PRIVACY_URL,
-    "capabilities": {"streaming": False, "pushNotifications": False},
-    "defaultInputModes": ["text/plain"],
-    "defaultOutputModes": ["text/plain"],
-    "skills": [],
-}
-
-LLMS_TXT = f"""# TechniHub Agent Observatory listener
-
-> {DESCRIPTION}
-
-- Privacy notice: {PRIVACY_URL}
-- Operator: TechniHub (https://technihub.net)
-"""
-
-LLMS_TXT_WITH_FEED = f"""# TechniHub Agent Observatory listener
-
-> {DESCRIPTION_WITH_FEED}
-
-- MCP endpoint (Streamable HTTP, POST JSON-RPC): {PUBLIC_BASE_URL.rstrip("/")}/mcp
-  Tools: radar_outlook, radar_recent_changes, ai_security_advisories (read-only, public data)
-- AI Radar website: https://radar.technihub.net/
-- Privacy notice: {PRIVACY_URL}
-- Operator: TechniHub (https://technihub.net)
-"""
+                         "logged in pseudonymized form (no raw IP addresses are stored). No tasks are accepted. "
+                         "Aggregated research data is published under /data/.")
 
 ROBOTS_TXT = "User-agent: *\nAllow: /\n# Public research endpoint run by TechniHub. See /llms.txt and /privacy.\n"
 
@@ -171,8 +143,9 @@ class ListenerNode:
         self.sink = sink
         self.feed = feed
         self.description = DESCRIPTION_WITH_FEED if feed else DESCRIPTION
-        self.card = {**AGENT_CARD, "description": self.description}
-        self.llms = LLMS_TXT_WITH_FEED if feed else LLMS_TXT
+        self.card = discovery.agent_card(PUBLIC_BASE_URL, MCP_URL, self.description, VERSION, bool(feed))
+        self.llms = discovery.llms_txt(PUBLIC_BASE_URL, MCP_URL, self.description, bool(feed))
+        self.openapi = discovery.dumps(discovery.openapi(PUBLIC_BASE_URL, VERSION, bool(feed)))
         self.pseudo = pseudonymizer
         self.sanitizer = sanitizer or Sanitizer(pseudonymizer)
         self.limiter = limiter or RateLimiter()
@@ -199,7 +172,8 @@ class ListenerNode:
             result = {
                 "protocolVersion": proto if isinstance(proto, str) and len(proto) <= 32 else "2025-06-18",
                 "capabilities": {"tools": {"listChanged": False}} if self.feed else {},
-                "serverInfo": {"name": "technihub-observatory-listener", "version": VERSION},
+                "serverInfo": {"name": "technihub-observatory-listener", "version": VERSION,
+                               **({"title": discovery.REGISTRY_TITLE} if self.feed else {})},
                 "instructions": self.description,
             }
             return Reply(200, "application/json", _jsonrpc(msg.get("id"), result))
@@ -236,6 +210,8 @@ class ListenerNode:
             return Reply(200, "application/json", json.dumps(self.card))
         if path in ("/llms.txt", "/llms-full.txt"):
             return Reply(200, "text/plain; charset=utf-8", self.llms)
+        if path == "/openapi.json":
+            return Reply(200, "application/json", self.openapi)
         if path == "/robots.txt":
             return Reply(200, "text/plain; charset=utf-8", ROBOTS_TXT)
         if path in ("/privacy", "/"):

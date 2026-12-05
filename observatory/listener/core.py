@@ -71,9 +71,17 @@ analysis service on this server, which replaces addresses with daily-changing to
 anything is stored. Anonymized patterns (never personal data or request content) may be used to
 improve TechniHub's commercial agent-detection products.
 
+Network kind: before an address is replaced, TechniHub's analysis service notes which kind of network
+the request comes from (for example "cloud:aws" or "crawler:googlebot"), using lists the providers
+publish themselves, and keeps only that label, never the address.
+
+Automated programs: a daily summary per automated program (its name or identifier, the network label,
+whether it signed its requests and counts of what it did) is kept for up to two years, without visitor
+tokens, request paths or IP addresses. Visits that look like people are never included.
+
 Agent check (/agent-check/): an identity self-test for AI agent builders. For each check request it
-records the user agent, which standard headers were sent (as a short code) and the outcome of the Web
-Bot Auth signature check, never the signed values, and, only if the builder adds them, the names of
+records the user agent, which standard headers were sent (as a short code), the network kind and the
+outcome of the Web Bot Auth signature check, never the signed values, and, only if the builder adds them, the names of
 the AI model and agent framework. No IP addresses are stored; results are kept 30 days and used to
 improve agent identification.
 

@@ -15,8 +15,9 @@ import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Optional
-from urllib.parse import urlsplit, parse_qsl
+from urllib.parse import urlsplit
 
+from ..core.pathmask import mask_path, query_names
 from ..core.sanitizer import Pseudonymizer, Sanitizer
 from ..core.schema import Channel, EventType, UnifiedEvent
 from .. import discovery
@@ -51,14 +52,19 @@ ROBOTS_TXT = "User-agent: *\nAllow: /\n# Public research endpoint run by TechniH
 
 PRIVACY_TXT = f"""TechniHub Agent Observatory listener: privacy notice
 
-What is logged for each request: time, method, path (without query values), the names of query
-parameters, the user agent, a few content-negotiation headers, and a sanitized excerpt of the
+What is logged for each request: time, method, the path with email addresses, long numbers and
+opaque tokens masked (at most 200 characters), the names of query parameters (masked; query values
+are never stored), the user agent, a few content-negotiation headers, and a sanitized excerpt of the
 request body (at most {MAX_EXCERPT} characters, after removing personal data and secrets).
 
 IP addresses are never stored. They are replaced by a token that changes every day, so a visitor
 cannot be followed from one day to the next.
 
-Raw events are deleted after 30 days. Only aggregated, anonymized statistics are published.
+Raw events are deleted after 30 days. What is published under /data/ (CC BY 4.0): daily counts, and
+one row per event with daily-rotating pseudonymous tokens, the time truncated to the minute and, for
+this endpoint, a normalised route only (for example /mcp, /llms.txt, /.well-known/<name>,
+/via/<channel>, /data/*, or /{{other}} for anything else). Raw paths, query parameter names and
+values, request bodies, user agents and IP addresses are never published.
 
 Request metadata (the same fields, never request bodies) is also passed to TechniHub's traffic
 analysis service on this server, which replaces addresses with daily-changing tokens before
@@ -247,12 +253,16 @@ class ListenerNode:
         return reply
 
     def _record(self, req: IncomingRequest, path: str, query: str, actor: str, meta: dict[str, Any], body: bytes) -> None:
+        # Mask before anything is stored: emails, long numbers and opaque tokens in the path, and
+        # query parameter NAMES only (never values; a bare query without "=" is not kept).
+        etype = classify(path)
+        path = mask_path(path)
         ua = self.sanitizer.sanitize(req.headers.get("user-agent", "")[:300]).text
         excerpt = self.sanitizer.sanitize(body[:4096].decode("utf-8", errors="replace")[:MAX_EXCERPT]) if body else None
         metadata = {
             "method": req.method[:10],
             "path": path,
-            "query_keys": sorted({k[:40] for k, _ in parse_qsl(query, keep_blank_values=True)})[:20],
+            "query_keys": query_names(query),
             "user_agent": ua,
             "headers": {h: self.sanitizer.sanitize(req.headers[h][:120]).text for h in KEPT_HEADERS if h in req.headers},
             "header_names": sorted(req.headers.keys())[:40],
@@ -261,7 +271,7 @@ class ListenerNode:
         }
         event = UnifiedEvent(
             channel=Channel.LISTENER,
-            event_type=classify(path),
+            event_type=etype,
             actor_id=actor,
             target_id=path,
             timestamp=datetime.now(timezone.utc),

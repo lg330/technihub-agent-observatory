@@ -6,7 +6,9 @@ What leaves the server:
 - index.json: the names of the daily files that exist (no content);
 - dataset: one row per event with identifiers re-hashed under a salt that changes every export day
   (so rows link within a day, never across days or back to the raw database), timestamps
-  truncated to the minute, and NO text payload and NO source reference.
+  truncated to the minute, and NO text payload and NO source reference. For the listener channel
+  the target is a normalised route (observatory/core/pathmask.public_route), never the raw path,
+  and no query parameter names or values are published.
 """
 from __future__ import annotations
 
@@ -21,6 +23,7 @@ from pathlib import Path
 from statistics import median
 from typing import Iterable
 
+from observatory.core.pathmask import public_route
 from observatory.core.schema import BehavioralAlert, UnifiedEvent
 
 PUBLIC_DIR = Path(os.environ.get("OBSERVATORY_PUBLIC_DIR", "data/public"))
@@ -50,7 +53,8 @@ def anonymized_rows(events: Iterable[UnifiedEvent], day: date) -> list[dict]:
             "channel": e.channel,
             "event_type": e.event_type,
             "actor": _anon(e.actor_id, salt),
-            "target": _anon(e.target_id, salt) if e.channel != "listener" else e.target_id,  # listener target = path
+            # listener target = path: masked again and reduced to a normalised route (defence in depth)
+            "target": _anon(e.target_id, salt) if e.channel != "listener" else public_route(e.target_id),
             "minute": e.timestamp.replace(second=0, microsecond=0).isoformat(),
             "latency_ms": e.latency_ms,
             "signals": (e.metadata_json or {}).get("signals", []),
@@ -69,7 +73,8 @@ def _suppress(counter: Counter) -> dict:
 def summary(events: list[UnifiedEvent], alerts: list[BehavioralAlert], day: date) -> dict:
     live = [e for e in events if e.event_type != "deletion"]
     signals = Counter(s for e in live for s in (e.metadata_json or {}).get("signals", []))
-    probes = Counter((e.metadata_json or {}).get("path") for e in live if e.channel == "listener")
+    probes = Counter(public_route((e.metadata_json or {}).get("path") or e.target_id)
+                     for e in live if e.channel == "listener")
     lat = [e.latency_ms for e in live if e.channel == "bluesky" and e.latency_ms is not None]
     det = Counter(a.detector for a in alerts if a.score >= 0.6)
     return {

@@ -5,6 +5,7 @@ RUN pip install --no-cache-dir pydantic redis duckdb clickhouse-connect networkx
 COPY observatory ./observatory
 COPY processor ./processor
 COPY analytics ./analytics
+COPY scripts ./scripts
 RUN mkdir -p /data/internal /public && chown -R app:app /data /public
 USER app
 CMD ["python", "-m", "processor.consumer"]

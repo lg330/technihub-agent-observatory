@@ -71,6 +71,9 @@ analysis service on this server, which replaces addresses with daily-changing to
 anything is stored. Anonymized patterns (never personal data or request content) may be used to
 improve TechniHub's commercial agent-detection products.
 
+Signed requests: when an automated program signs its requests (Web Bot Auth), the analysis service
+checks the signature and keeps only the result, never the signed values.
+
 Network kind: before an address is replaced, TechniHub's analysis service notes which kind of network
 the request comes from (for example "cloud:aws" or "crawler:googlebot"), using lists the providers
 publish themselves, and keeps only that label, never the address.

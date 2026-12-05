@@ -36,13 +36,20 @@ def _intervals(times: list[float]) -> list[float]:
 class RecursiveLoopDetector:
     name = "recursive_loop"
 
-    def __init__(self, min_exchanges: int = 6, max_cv: float = 0.5, max_len: int = 4):
+    def __init__(self, min_exchanges: int = 6, max_cv: float = 0.5, max_len: int = 4,
+                 min_pair_weight: int = 2, max_cycles: int = 200_000):
         self.min_exchanges, self.max_cv, self.max_len = min_exchanges, max_cv, max_len
+        self.min_pair_weight, self.max_cycles = min_pair_weight, max_cycles
 
     def run(self, edges: Iterable[Edge], window: str) -> list[BehavioralAlert]:
         d = collapse(build_graph(edges))
+        # Back-and-forth loops repeat each hop: one-off contacts cannot form one, and on a week of data
+        # they made the cycle search run for many minutes. Keep repeated pairs only, then cap the search.
+        d = d.edge_subgraph([(u, v) for u, v, w in d.edges(data="weight") if w >= self.min_pair_weight])
         alerts, seen = [], set()
-        for cycle in nx.simple_cycles(d, length_bound=self.max_len):
+        for n, cycle in enumerate(nx.simple_cycles(d, length_bound=self.max_len)):
+            if n >= self.max_cycles:
+                break
             if len(cycle) < 2:
                 continue
             key = frozenset(cycle)
@@ -69,9 +76,13 @@ class CadenceFingerprinter:
         self.min_events = min_events
 
     @staticmethod
-    def periodicity(times: list[float], bin_s: float = 1.0) -> float:
-        """Peak autocorrelation of the per-second activity series (0..1); high for cron-like actors."""
+    def periodicity(times: list[float], bin_s: float = 1.0, max_bins: int = 4096) -> float:
+        """Peak autocorrelation of the activity series (0..1); high for cron-like actors.
+        Bins are 1 s, widened so a series never exceeds max_bins (a 7-day window at 1 s bins took
+        minutes per run across thousands of actors)."""
         t = np.array(sorted(times)) - min(times)
+        if len(t) and t[-1] / bin_s > max_bins:
+            bin_s = float(t[-1]) / max_bins
         if len(t) < 4 or t[-1] < 4 * bin_s:
             return 0.0
         series = np.bincount((t // bin_s).astype(int)).astype(float)

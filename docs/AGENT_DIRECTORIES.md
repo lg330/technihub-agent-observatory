@@ -162,7 +162,7 @@ UTC days YYYY-MM-DD to YYYY-MM-DD (0 daily files). Hourly. summary.json and the 
 | `channel` | Source: bluesky, onchain_base (Base blockchain) or listener (this endpoint). |
 | `event_type` | Kind of event, e.g. post, reply, micro_transfer, discovery_probe, mcp_handshake. |
 | `actor` | Pseudonymous actor token, re-hashed with a salt that changes every day: links rows within one day only. |
-| `target` | Pseudonymous target token (same daily salt); for the listener channel, the requested path. |
+| `target` | Pseudonymous target token (same daily salt); for the listener channel, a normalised route (e.g. /mcp, /llms.txt, /.well-known/<name>, /via/<channel>, /data/*, or /{other}), never the raw path or query. |
 | `minute` | Event time truncated to the minute (ISO 8601, UTC). |
 | `latency_ms` | Reply latency in milliseconds where it applies, otherwise null. |
 | `signals` | Heuristic signal names that fired for the event (list of strings). |
@@ -176,7 +176,7 @@ UTC days YYYY-MM-DD to YYYY-MM-DD (0 daily files). Hourly. summary.json and the 
 | `label` | How to read the numbers. |
 | `events_by_channel` | Event counts per channel. |
 | `signals` | Counts per heuristic signal. |
-| `listener_probes_by_path` | Requests to the listener per path. |
+| `listener_probes_by_path` | Requests to the listener per normalised route (same routes as the target column). |
 | `fast_reply_median_ms` | Median reply latency of fast Bluesky replies, or null. |
 | `alerts_by_detector` | Behavioural alerts (score 0.6 or more) per detector. |
 | `distinct_actors` | Number of distinct pseudonymous actors, or null. |
@@ -186,7 +186,9 @@ UTC days YYYY-MM-DD to YYYY-MM-DD (0 daily files). Hourly. summary.json and the 
 Only public sources are observed. Personal data and secrets are removed before storage, IP
 addresses are never stored, identifiers are replaced by tokens re-hashed with a salt that changes
 every day (rows link within a day, never across days), times are truncated to the minute, and no
-text content or source links are published. Counts below 5 are merged into "other".
+text content or source links are published. Requests to the research endpoint appear only as
+normalised routes (e.g. /mcp, /llms.txt, /.well-known/<name>, or /{other}): no raw paths, query
+parameter names or values. Counts below 5 are merged into "other".
 
 ## Intended use and limits
 
@@ -235,12 +237,12 @@ Event columns:
 - `channel`: Source: bluesky, onchain_base (Base blockchain) or listener (this endpoint).
 - `event_type`: Kind of event, e.g. post, reply, micro_transfer, discovery_probe, mcp_handshake.
 - `actor`: Pseudonymous actor token, re-hashed with a salt that changes every day: links rows within one day only.
-- `target`: Pseudonymous target token (same daily salt); for the listener channel, the requested path.
+- `target`: Pseudonymous target token (same daily salt); for the listener channel, a normalised route (e.g. /mcp, /llms.txt, /.well-known/<name>, /via/<channel>, /data/*, or /{other}), never the raw path or query.
 - `minute`: Event time truncated to the minute (ISO 8601, UTC).
 - `latency_ms`: Reply latency in milliseconds where it applies, otherwise null.
 - `signals`: Heuristic signal names that fired for the event (list of strings).
 
-Identifiers are tokens re-hashed with a salt that changes every day; no text content, IP addresses or source links are published. Signals are heuristic labels of likely automated activity, not verdicts about any person.
+Identifiers are tokens re-hashed with a salt that changes every day; no text content, IP addresses, source links, raw request paths or query strings are published (listener requests appear only as normalised routes). Signals are heuristic labels of likely automated activity, not verdicts about any person.
 
 Cite as: TechniHub FZE (YYYY). TechniHub Agent Observatory: daily anonymized dataset of automated activity on public networks. https://observatory.technihub.net/ (data licence CC-BY-4.0).
 ````

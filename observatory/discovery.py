@@ -45,7 +45,9 @@ EVENT_COLUMNS: dict[str, str] = {
     "channel": "Source: bluesky, onchain_base (Base blockchain) or listener (this endpoint).",
     "event_type": "Kind of event, e.g. post, reply, micro_transfer, discovery_probe, mcp_handshake.",
     "actor": "Pseudonymous actor token, re-hashed with a salt that changes every day: links rows within one day only.",
-    "target": "Pseudonymous target token (same daily salt); for the listener channel, the requested path.",
+    "target": "Pseudonymous target token (same daily salt); for the listener channel, a normalised route "
+              "(e.g. /mcp, /llms.txt, /.well-known/<name>, /via/<channel>, /data/*, or /{other}), never the raw "
+              "path or query.",
     "minute": "Event time truncated to the minute (ISO 8601, UTC).",
     "latency_ms": "Reply latency in milliseconds where it applies, otherwise null.",
     "signals": "Heuristic signal names that fired for the event (list of strings).",
@@ -58,7 +60,7 @@ SUMMARY_FIELDS: dict[str, str] = {
     "label": "How to read the numbers.",
     "events_by_channel": "Event counts per channel.",
     "signals": "Counts per heuristic signal.",
-    "listener_probes_by_path": "Requests to the listener per path.",
+    "listener_probes_by_path": "Requests to the listener per normalised route (same routes as the target column).",
     "fast_reply_median_ms": "Median reply latency of fast Bluesky replies, or null.",
     "alerts_by_detector": "Behavioural alerts (score 0.6 or more) per detector.",
     "distinct_actors": "Number of distinct pseudonymous actors, or null.",
@@ -134,9 +136,12 @@ def llms_txt(base_url: str, mcp_url: str, description: str, feed: bool) -> str:
         "",
         "## Privacy",
         "",
-        "- Requests to this host are logged in pseudonymized form (path, query parameter names, user "
-        "agent, a sanitized excerpt of the body); no raw IP addresses are stored. Paths under /via/ "
-        "are attribution entry points that redirect to this file or the agent card.",
+        "- Requests to this host are logged in pseudonymized form (path with emails, long numbers and "
+        "tokens masked, query parameter names but never values, user agent, a sanitized excerpt of the "
+        "body); no raw IP addresses are stored. Paths under /via/ are attribution entry points that "
+        "redirect to this file or the agent card.",
+        "- The public files contain counts and normalised routes only: no raw paths, no query names "
+        "or values, no request content, user agents or IP addresses.",
         f"- [Privacy notice]({b}/privacy). Questions or deletion requests: {CONTACT_URL}",
         "",
     ]
@@ -338,7 +343,9 @@ UTC days {first_day} to {last_day} ({n_days} daily files). {UPDATES}
 Only public sources are observed. Personal data and secrets are removed before storage, IP
 addresses are never stored, identifiers are replaced by tokens re-hashed with a salt that changes
 every day (rows link within a day, never across days), times are truncated to the minute, and no
-text content or source links are published. Counts below 5 are merged into "other".
+text content or source links are published. Requests to the research endpoint appear only as
+normalised routes (e.g. /mcp, /llms.txt, /.well-known/<name>, or /{{other}}): no raw paths, query
+parameter names or values. Counts below 5 are merged into "other".
 
 ## Intended use and limits
 
@@ -375,7 +382,8 @@ def kaggle_metadata(owner: str, slug: str, first_day: str, last_day: str, event_
             f"Files: `events-YYYY-MM-DD.{event_format}` (one row per event) and `summary-YYYY-MM-DD.json` "
             f"(aggregated counts).\n\nEvent columns:\n{columns}\n\n"
             "Identifiers are tokens re-hashed with a salt that changes every day; no text content, IP "
-            "addresses or source links are published. Signals are heuristic labels of likely automated "
+            "addresses, source links, raw request paths or query strings are published (listener "
+            "requests appear only as normalised routes). Signals are heuristic labels of likely automated "
             "activity, not verdicts about any person.\n\n"
             f"Cite as: {CITATION_TEXT.replace('{year}', last_day[:4])}"),
     }

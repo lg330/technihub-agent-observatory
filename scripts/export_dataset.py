@@ -8,7 +8,9 @@ It makes no network calls and uploads nothing.
     python scripts/export_dataset.py --src ./public-copy --out ./dataset-out
 
 Only finished UTC days are taken (today's files are still rewritten every hour) unless
---include-today is given. Files whose fields are not the documented public fields are refused.
+--include-today is given. Files whose fields are not the documented public fields are refused, and so
+are files whose listener rows carry anything other than a normalised route (files exported by older
+versions: clean them first with scripts/remask_public_exports.py).
 """
 from __future__ import annotations
 
@@ -23,6 +25,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from analytics.exporter import DAILY_FILE  # noqa: E402
+from observatory.core.pathmask import public_route  # noqa: E402
 from observatory import discovery  # noqa: E402
 
 DEFAULT_SLUG = "technihub-agent-observatory"
@@ -41,6 +44,14 @@ def _check_summary(path: Path) -> None:
     extra = set(data) - set(discovery.SUMMARY_FIELDS) if isinstance(data, dict) else {"<not an object>"}
     if extra:
         raise ValueError(f"{path.name}: unexpected fields {sorted(extra)}")
+    probes = data.get("listener_probes_by_path") or {}
+    if any(k != "other" and public_route(k) != k for k in probes):
+        raise ValueError(f"{path.name}: listener paths are not normalised routes; run scripts/remask_public_exports.py")
+
+
+def _check_route(name: str, channel, target) -> None:
+    if channel == "listener" and public_route(target) != target:
+        raise ValueError(f"{name}: listener target is not a normalised route; run scripts/remask_public_exports.py")
 
 
 def _check_events(path: Path) -> int | None:
@@ -56,6 +67,7 @@ def _check_events(path: Path) -> int | None:
                 extra = set(row) - allowed if isinstance(row, dict) else {"<not an object>"}
                 if extra:
                     raise ValueError(f"{path.name} line {n}: unexpected fields {sorted(extra)}")
+                _check_route(f"{path.name} line {n}", row.get("channel"), row.get("target"))
                 rows += 1
         return rows
     try:
@@ -66,6 +78,10 @@ def _check_events(path: Path) -> int | None:
     extra = set(pf.schema_arrow.names) - allowed
     if extra:
         raise ValueError(f"{path.name}: unexpected columns {sorted(extra)}")
+    if {"channel", "target"} <= set(pf.schema_arrow.names):
+        cols = pq.read_table(path, columns=["channel", "target"]).to_pydict()
+        for channel, target in zip(cols["channel"], cols["target"]):
+            _check_route(path.name, channel, target)
     return pf.metadata.num_rows
 
 

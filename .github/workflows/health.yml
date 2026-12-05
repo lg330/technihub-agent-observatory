@@ -1,0 +1,41 @@
+name: observatory-health
+# Hourly outside check. A failed run makes GitHub email the repository owner.
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch: {}
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Public summary is fresh and the MCP endpoint answers
+        run: |
+          python3 - <<'PY'
+          import json, sys, urllib.request
+          from datetime import datetime, timezone
+          ua = {"User-Agent": "technihub-observatory-health/1 (+https://observatory.technihub.net/privacy)"}
+          problems = []
+          try:
+              req = urllib.request.Request("https://observatory.technihub.net/data/summary.json", headers=ua)
+              s = json.load(urllib.request.urlopen(req, timeout=20))
+              age_h = (datetime.now(timezone.utc) - datetime.fromisoformat(s["generated_at"])).total_seconds() / 3600
+              print(f"summary generated {s['generated_at']} ({age_h:.1f} h ago)")
+              if age_h > 2.5:
+                  problems.append(f"summary is {age_h:.1f} h old (analytics or processing stopped)")
+          except Exception as exc:
+              problems.append(f"summary not readable: {exc}")
+          body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+              "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "health", "version": "1"}}}).encode()
+          try:
+              req = urllib.request.Request("https://mcp.technihub.net/mcp", data=body, method="POST", headers={
+                  **ua, "content-type": "application/json", "accept": "application/json, text/event-stream"})
+              code = urllib.request.urlopen(req, timeout=20).status
+              print(f"MCP initialize: HTTP {code}")
+          except Exception as exc:
+              problems.append(f"MCP endpoint failed: {exc}")
+          if problems:
+              print("PROBLEM: " + "; ".join(problems))
+              sys.exit(1)
+          PY

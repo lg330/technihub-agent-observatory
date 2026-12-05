@@ -48,7 +48,9 @@ class RedisStreamSink:
 
     STREAM = "stream:agent_events"
 
-    def __init__(self, url: str, maxlen: int = 1_000_000):
+    # The stream is a short buffer in front of the processor (which also trims processed entries).
+    # 1,000,000 entries did not fit in Redis's 512 MB limit and stopped every writer on 5 Dec 2026.
+    def __init__(self, url: str, maxlen: int = int(os.environ.get("OBSERVATORY_STREAM_MAXLEN", "200000"))):
         import redis  # type: ignore  # imported lazily: not needed for Step 1
 
         self._r = redis.Redis.from_url(url)

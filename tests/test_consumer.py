@@ -48,6 +48,25 @@ class FakeRedis:
             self.groups[group]["pending"].pop(i, None)
         return len(ids)
 
+    @staticmethod
+    def _n(eid):
+        return int(eid.split("-")[0])
+
+    def xpending(self, stream, group):
+        p = self.groups[group]["pending"]
+        if not p:
+            return {"pending": 0, "min": None, "max": None, "consumers": []}
+        ids = sorted(p, key=self._n)
+        return {"pending": len(ids), "min": ids[0].encode(), "max": ids[-1].encode(), "consumers": []}
+
+    def xinfo_groups(self, stream):
+        return [{"name": name.encode(), "last-delivered-id": f"{g['last']}-0".encode()} for name, g in self.groups.items()]
+
+    def xtrim(self, stream, maxlen=None, approximate=True, minid=None, limit=None):
+        before = len(self.streams.get(stream, []))
+        self.streams[stream] = [e for e in self.streams.get(stream, []) if self._n(e[0]) >= self._n(minid)]
+        return before - len(self.streams[stream])
+
 
 class FakeStore:
     def __init__(self, fail=False):
@@ -128,6 +147,21 @@ def test_store_failure_leaves_batch_pending_for_retry():
     c2 = StreamConsumer(r, FakeStore(), consumer="w2")
     res2 = c2.run_once()
     assert res2.stored == 1 and r.groups["processor"]["pending"] == {}
+
+
+def test_trim_removes_processed_entries_but_keeps_pending():
+    store = FakeStore(fail=True)
+    r, c = setup(store)
+    for i in range(3):
+        r.xadd(STREAM, {"event": ev(source_ref=f"at://x/{i}").to_json()})
+    c.run_once()                                   # store fails: all 3 stay pending
+    assert c.trim_processed() == 0 and len(r.streams[STREAM]) == 3
+    store.fail = False
+    r.groups["processor"]["pending"] = {k: "crashed" for k in r.groups["processor"]["pending"]}
+    c.run_once()                                   # reclaimed and stored
+    r.xadd(STREAM, {"event": ev(source_ref="at://x/new").to_json()})   # not yet read
+    c.trim_processed()
+    assert [e[0] for e in r.streams[STREAM]] == ["3-0", "4-0"]  # last delivered and unread kept
 
 
 def test_duckdb_store_if_available(tmp_path):

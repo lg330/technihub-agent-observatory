@@ -117,20 +117,44 @@ class StreamConsumer:
         entries = self._reclaim() or self._read()
         return self.process(entries)
 
-    def run_forever(self, periodic=None, every_s: int = 3600) -> None:
+    def trim_processed(self) -> int:
+        """Removes stream entries this group has already processed. The stream is only a buffer: the
+        processed events are kept in the store. Without this, Redis (noeviction) fills up and refuses
+        every write, which stops the collectors and this consumer. Keeps anything still pending."""
+        try:
+            summary = self.r.xpending(STREAM, self.group) or {}
+            keep_from = _decode(summary.get("min")) if summary.get("pending") else None
+            if keep_from is None:
+                for g in self.r.xinfo_groups(STREAM) or []:
+                    g = {_decode(k): v for k, v in g.items()}
+                    if _decode(g.get("name")) == self.group:
+                        keep_from = _decode(g.get("last-delivered-id"))
+            if not keep_from or keep_from == "0-0":
+                return 0
+            return int(self.r.xtrim(STREAM, minid=keep_from, approximate=True) or 0)
+        except Exception as exc:
+            log.warning("stream trim failed: %s", exc)
+            return 0
+
+    def run_forever(self, periodic=None, every_s: int = 3600, trim_every_s: int = 60) -> None:
         """periodic: optional job run every `every_s` seconds in this process (DuckDB allows one writer)."""
         self.ensure_group()
         signal.signal(signal.SIGTERM, lambda *_: setattr(self, "_stop", True))
         signal.signal(signal.SIGINT, lambda *_: setattr(self, "_stop", True))
         import time as _time
         next_job = _time.time() + 60
+        next_trim = _time.time() + trim_every_s
         while not self._stop:
+            if _time.time() >= next_trim:
+                self.trim_processed()
+                next_trim = _time.time() + trim_every_s
             if periodic and _time.time() >= next_job:
                 try:
                     periodic()
                 except Exception:
                     log.exception("periodic job failed")
                 next_job = _time.time() + every_s
+                self.trim_processed()
             res = self.run_once()
             if res.read:
                 log.info("batch read=%d stored=%d deleted=%d edges=%d dead=%d acked=%d",

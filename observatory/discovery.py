@@ -88,6 +88,14 @@ def _tool_line(t: dict[str, Any]) -> str:
     return f"  - `{t['name']}`" + (f" ({args})" if args else "") + f": {t['description']}"
 
 
+# Approved by Yahya Mourad (GM), 6 Dec 2026 (B-41). Same text on the Agent check page and the rAIdar registry.
+INDEPENDENCE = ("rAIdar is an independent service of TechniHub FZE, Dubai. It is not affiliated with, endorsed by or "
+                "paid by any AI company, cloud provider or agent operator it reports on. We use some of their "
+                "products, for example AI models to run our own test agents; this does not change how their agents "
+                "are measured. Agent names are shown as the agents state them unless verified. Company names belong "
+                "to their owners.")
+
+
 def llms_txt(base_url: str, mcp_url: str, description: str, feed: bool) -> str:
     b = base_url.rstrip("/")
     lines = [
@@ -141,6 +149,10 @@ def llms_txt(base_url: str, mcp_url: str, description: str, feed: bool) -> str:
         f"- [Agent card]({b}/.well-known/agent-card.json)",
         f"- [OpenAPI description of the public endpoints]({b}/openapi.json)",
         f"- [Source code and documentation]({REPO_URL})",
+        "",
+        "## Independence",
+        "",
+        INDEPENDENCE,
         "",
         "## Privacy",
         "",

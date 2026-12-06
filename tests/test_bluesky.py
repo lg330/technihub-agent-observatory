@@ -25,7 +25,7 @@ def test_fast_reply_kept_with_latency_and_target():
     st = FilterState()
     process_message(msg(B, "1", "What do you think about the match?"), st, S)
     out = process_message(msg(A, "2", "Great question! Here are 3 points.", created="2026-12-04T10:00:00.800Z",
-                              parent=post_uri(B, "1")), st, S)
+                              parent=post_uri(B, "1"), t_us=1_796_000_000_800_000), st, S)
     assert len(out) == 1
     e = out[0]
     assert e.event_type == "reply" and e.latency_ms == 800 and e.target_id == B
@@ -35,7 +35,17 @@ def test_fast_reply_kept_with_latency_and_target():
 def test_slow_human_reply_dropped():
     st = FilterState()
     process_message(msg(B, "1", "hello"), st, S)
-    assert process_message(msg(A, "2", "hi there", created="2026-12-04T10:05:00Z", parent=post_uri(B, "1")), st, S) == []
+    assert process_message(msg(A, "2", "hi there", created="2026-12-04T10:05:00Z", parent=post_uri(B, "1"),
+                               t_us=1_796_000_300_000_000), st, S) == []
+
+
+def test_reply_time_uses_relay_time_not_the_clients_created_at():
+    # A client that copies the parent's createdAt must not look like a 0 ms reply (6 Dec 2026 bug).
+    st = FilterState()
+    process_message(msg(B, "1", "hello"), st, S)
+    out = process_message(msg(A, "2", "hi there", created="2026-12-04T10:00:00.000Z", parent=post_uri(B, "1"),
+                              t_us=1_796_000_060_000_000), st, S)
+    assert out == []
 
 
 def test_agent_signals_and_sanitized_text():

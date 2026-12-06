@@ -135,7 +135,10 @@ def process_message(msg: dict, state: FilterState, sanitizer: Sanitizer) -> list
     text = str(record.get("text") or "")
     created = _parse_time(record.get("createdAt"), time_us or int(time.time() * 1e6))
     created_ms = int(created.timestamp() * 1000)
-    state.recent_posts.put(uri, created_ms)
+    # Reply latency uses the relay's receive time (time_us), not "createdAt": createdAt is written by the
+    # posting client and can be copied or faked, which produced a median "reply time" of 1 ms (6 Dec 2026).
+    seen_ms = time_us // 1000 if time_us else created_ms
+    state.recent_posts.put(uri, seen_ms)
 
     reply = record.get("reply") or {}
     parent_uri = (reply.get("parent") or {}).get("uri")
@@ -145,11 +148,11 @@ def process_message(msg: dict, state: FilterState, sanitizer: Sanitizer) -> list
     rapid = False
     if parent_uri:
         parent_ms = state.recent_posts.get(parent_uri)
-        if parent_ms is not None and created_ms >= parent_ms:
-            latency_ms = created_ms - parent_ms
+        if parent_ms is not None and seen_ms >= parent_ms:
+            latency_ms = seen_ms - parent_ms
         if target and target != did:
             key = (did, target)
-            now_s = created_ms / 1000
+            now_s = seen_ms / 1000
             times = state.pair_times.get(key) or deque(maxlen=20)
             times.append(now_s)
             state.pair_times.put(key, times)

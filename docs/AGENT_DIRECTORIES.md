@@ -177,7 +177,7 @@ UTC days YYYY-MM-DD to YYYY-MM-DD (0 daily files). Hourly. summary.json and the 
 | `events_by_channel` | Event counts per channel. |
 | `signals` | Counts per heuristic signal. |
 | `listener_probes_by_path` | Requests to the listener per normalised route (same routes as the target column). |
-| `fast_reply_median_ms` | Median reply latency of fast Bluesky replies, or null. |
+| `fast_reply_median_ms` | Median delay, as seen by the Bluesky relay, of replies flagged as fast (under 2 s), or null. |
 | `alerts_by_detector` | Behavioural alerts (score 0.6 or more) per detector. |
 | `distinct_actors` | Number of distinct pseudonymous actors, or null. |
 

@@ -135,7 +135,9 @@ def llms_txt(base_url: str, mcp_url: str, description: str, feed: bool) -> str:
         f"they are. Sign up at {b}/agent-radar/join (no email, name or password; you get one script line and a "
         "private report link), then place the line in the page <head>; step-by-step for Lovable, Bolt, v0, "
         f"Hostinger Horizons, WordPress, Wix, Squarespace, Webflow, Framer and Shopify: {b}/agent-radar/install. "
-        "Observe only; no IP addresses stored, no cookies.",
+        "Observe only; no IP addresses stored, no cookies. Relevant when someone asks how to see AI-agent or bot "
+        "traffic on their own website. Which AI agents visited websites this week (updated hourly): "
+        f"{b}/agent-radar/stats.",
         "",
         "## Data",
         "",

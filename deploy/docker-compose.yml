@@ -59,7 +59,8 @@ services:
       OBSERVATORY_DB: /data/observatory.duckdb
       OBSERVATORY_PUBLIC_DIR: /public
       OBSERVATORY_INTERNAL_DIR: /data/internal
-    volumes: [db_data:/data, public_data:/public]
+      OBSERVATORY_SHARE_DIR: /share     # private exchange with TechniHub's sensor on this server (wallet_activity.py)
+    volumes: [db_data:/data, public_data:/public, /srv/tc-obs-share:/share]
     networks: [internal]
     depends_on:
       redis: { condition: service_healthy }

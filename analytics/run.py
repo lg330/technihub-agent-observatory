@@ -68,6 +68,12 @@ def run_once(store) -> dict:
     lap("cross_channel")
     summary = export_day(events, [a for a in alerts if a.window == "24h"], today, PUBLIC_DIR)
     lap("export")
+    try:                                   # internal answers for TechniHub's sensor (wallet_activity.py)
+        from .wallet_activity import export_wallet_activity
+        export_wallet_activity(con)
+    except Exception:
+        log.exception("wallet activity export failed")
+    lap("wallet_activity")
     store.purge_older_than(RETENTION_DAYS)
     con.execute(f"DELETE FROM behavioral_alerts WHERE created_at < now() - INTERVAL {RETENTION_DAYS} DAY")
     lap("purge")

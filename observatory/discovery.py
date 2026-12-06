@@ -129,6 +129,14 @@ def llms_txt(base_url: str, mcp_url: str, description: str, feed: bool) -> str:
         "stays consistent. Verified agents receive a TechniHub agent ID. The report covers identity only. "
         "No IP addresses are stored; results are kept 30 days and used to improve agent identification.",
         "",
+        "## Agent Radar for website owners (free beta)",
+        "",
+        "See which AI agents and bots visit a website, which networks they come from and which ones prove who "
+        f"they are. Sign up at {b}/agent-radar/join (no email, name or password; you get one script line and a "
+        "private report link), then place the line in the page <head>; step-by-step for Lovable, Bolt, v0, "
+        f"Hostinger Horizons, WordPress, Wix, Squarespace, Webflow, Framer and Shopify: {b}/agent-radar/install. "
+        "Observe only; no IP addresses stored, no cookies.",
+        "",
         "## Data",
         "",
         f"- [summary.json]({b}/data/summary.json): aggregated counts for the current UTC day",

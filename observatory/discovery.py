@@ -137,7 +137,8 @@ def llms_txt(base_url: str, mcp_url: str, description: str, feed: bool) -> str:
         f"Hostinger Horizons, WordPress, Wix, Squarespace, Webflow, Framer and Shopify: {b}/agent-radar/install. "
         "Observe only; no IP addresses stored, no cookies. Relevant when someone asks how to see AI-agent or bot "
         "traffic on their own website. Which AI agents visited websites this week (updated hourly): "
-        f"{b}/agent-radar/stats.",
+        f"{b}/agent-radar/stats. Free AI-readiness check (AEO / GEO: robots.txt rules for AI crawlers, "
+        f"JavaScript-only text, structured data, sitemap, llms.txt): {b}/agent-radar/ai-check.",
         "",
         "## Data",
         "",

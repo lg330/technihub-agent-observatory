@@ -57,3 +57,26 @@ def export_wallet_activity(con, share: Path | None = None) -> int:
     tmp.write_text(json.dumps(doc, separators=(",", ":")))
     os.replace(tmp, share / "wallet_activity.json")
     return len(doc["wallets"])
+
+
+def automated_wallets(con, days: int = 1, min_score: float = 0.6) -> dict:
+    """Wallet codes on Base flagged as likely automated in the last `days` days, with daily counts per code.
+    Codes are the observatory's own pseudonyms ("w_"); no address exists here."""
+    flagged = con.execute(
+        "SELECT DISTINCT unnest(actor_ids) AS a FROM behavioral_alerts "
+        f"WHERE score >= ? AND created_at >= now() - INTERVAL {int(days)} DAY", [min_score]).fetchall()
+    codes = sorted({a for (a,) in flagged if isinstance(a, str) and CODE_RE.match(a)})[:MAX_WANTED]
+    return activity(con, codes) if codes else {}
+
+
+def export_automated_wallets(con, share: Path | None = None) -> int:
+    """Internal answer for TechniHub's sensor (never published): automated Base wallets and their daily counts,
+    written to the same private share as wallet_activity.json."""
+    share = share or Path(os.environ.get("OBSERVATORY_SHARE_DIR", ""))
+    if not str(share) or not share.is_dir():
+        return 0
+    doc = {"generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "wallets": automated_wallets(con)}
+    tmp = share / "automated_wallets.json.tmp"
+    tmp.write_text(json.dumps(doc, separators=(",", ":")))
+    os.replace(tmp, share / "automated_wallets.json")
+    return len(doc["wallets"])

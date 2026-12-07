@@ -69,8 +69,9 @@ def run_once(store) -> dict:
     summary = export_day(events, [a for a in alerts if a.window == "24h"], today, PUBLIC_DIR)
     lap("export")
     try:                                   # internal answers for TechniHub's sensor (wallet_activity.py)
-        from .wallet_activity import export_wallet_activity
+        from .wallet_activity import export_automated_wallets, export_wallet_activity
         export_wallet_activity(con)
+        export_automated_wallets(con)
     except Exception:
         log.exception("wallet activity export failed")
     lap("wallet_activity")

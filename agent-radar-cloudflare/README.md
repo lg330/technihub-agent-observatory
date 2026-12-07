@@ -1,4 +1,6 @@
-# rAIdar Agent Radar for Cloudflare
+# rAIdar for Cloudflare
+
+**Agent Radar** sensor
 
 See which AI agents, AI search engines and crawlers visit your website, and which ones prove who they are.
 Free beta, observe only: your site answers exactly as before and nothing is blocked.

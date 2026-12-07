@@ -93,7 +93,7 @@ outcome of the Web Bot Auth signature check, never the signed values, and, only 
 the AI model and agent framework. No IP addresses are stored; results are kept 30 days and used to
 improve agent identification.
 
-rAIdar Agent Radar on other websites (script-only installs): some websites use a script tag that reports
+rAIdar on other websites (script-only installs): some websites use a script tag that reports
 page views to TechniHub's analysis service directly. For these visits it receives the page address
 without query strings, counts of clicks, key presses and scrolls, time on the page and whether the
 browser looks automated; no cookies, page content or form content. Your network address is processed

@@ -1,7 +1,7 @@
 {
   "name": "agent-radar-cloudflare",
   "private": true,
-  "description": "rAIdar Agent Radar sensor for Cloudflare Workers: see which AI agents and crawlers visit your site.",
+  "description": "rAIdar sensor (Agent Radar) for Cloudflare Workers: see which AI agents and crawlers visit your site.",
   "scripts": { "deploy": "wrangler deploy" },
   "cloudflare": {
     "bindings": {

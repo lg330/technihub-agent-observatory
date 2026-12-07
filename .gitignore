@@ -6,3 +6,4 @@ data/
 .pytest_cache/
 deploy/caddy/local-*.caddy
 .built-commit
+deploy/caddy/local-*/

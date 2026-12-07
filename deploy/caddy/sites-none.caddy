@@ -1,0 +1,1 @@
+# No extra sites (default). A deployment may point OBSERVATORY_SITES_SNIPPET at its own snippet.

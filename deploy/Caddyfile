@@ -30,3 +30,6 @@
     # snippet (deploy/caddy/), e.g. to stream metadata to a local analysis service; nothing is written to disk.
     import {$OBSERVATORY_LOG_SNIPPET:/etc/caddy/snippets/log-discard.caddy}
 }
+
+# Optional extra sites for a deployment (deploy/caddy/), e.g. a static site served from this server.
+import {$OBSERVATORY_SITES_SNIPPET:/etc/caddy/snippets/sites-none.caddy}

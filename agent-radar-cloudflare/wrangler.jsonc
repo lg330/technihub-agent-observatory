@@ -1,0 +1,9 @@
+{
+  // rAIdar Agent Radar sensor for Cloudflare Workers.
+  // After deploying, add a route for your site (for example example.com/*) to this Worker:
+  // Workers & Pages > agent-radar > Settings > Domains & Routes > Add > Route.
+  "name": "agent-radar",
+  "main": "worker.js",
+  "compatibility_date": "2026-11-01",
+  "observability": { "enabled": false }
+}

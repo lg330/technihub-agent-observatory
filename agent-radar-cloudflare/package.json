@@ -1,0 +1,13 @@
+{
+  "name": "agent-radar-cloudflare",
+  "private": true,
+  "description": "rAIdar Agent Radar sensor for Cloudflare Workers: see which AI agents and crawlers visit your site.",
+  "scripts": { "deploy": "wrangler deploy" },
+  "cloudflare": {
+    "bindings": {
+      "TC_SITE_ID": { "description": "Your site ID from your Agent Radar sign-up page (starts with ss_)." },
+      "TC_SITE_KEY": { "description": "Your site key from your Agent Radar sign-up page (starts with sk_). Keep it secret." },
+      "TC_IP_SALT": { "description": "A random secret you make, at least 32 characters (your sign-up page makes one for you). TechniHub never receives it." }
+    }
+  }
+}

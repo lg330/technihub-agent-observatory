@@ -1,3 +1,6 @@
+# Optional global options for a deployment (deploy/caddy/); none by default. Must stay the first line that is not a comment.
+import {$OBSERVATORY_GLOBAL_SNIPPET:/etc/caddy/snippets/global-none.caddy}
+
 # Automatic HTTPS. Replace the host name with the listener's own subdomain before deploying.
 # Optional extra host names (space-separated) can point at the same listener: OBSERVATORY_EXTRA_HOSTS.
 {$OBSERVATORY_LISTENER_HOST} {$OBSERVATORY_EXTRA_HOSTS} {

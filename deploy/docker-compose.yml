@@ -3,7 +3,8 @@ name: agent-observatory
 
 services:
   caddy:
-    image: caddy:2-alpine
+    # A deployment may use its own build of the same Caddy 2 line (OBSERVATORY_CADDY_IMAGE).
+    image: ${OBSERVATORY_CADDY_IMAGE:-caddy:2-alpine}
     restart: unless-stopped
     ports: ["80:80", "443:443"]
     # When the access log is streamed to a local service, set OBSERVATORY_CADDY_LOG_DRIVER=none so a
@@ -15,6 +16,7 @@ services:
       OBSERVATORY_LOG_SNIPPET: ${OBSERVATORY_LOG_SNIPPET:-/etc/caddy/snippets/log-discard.caddy}
       OBSERVATORY_ROUTES_SNIPPET: ${OBSERVATORY_ROUTES_SNIPPET:-/etc/caddy/snippets/routes-none.caddy}
       OBSERVATORY_SITES_SNIPPET: ${OBSERVATORY_SITES_SNIPPET:-/etc/caddy/snippets/sites-none.caddy}
+      OBSERVATORY_GLOBAL_SNIPPET: ${OBSERVATORY_GLOBAL_SNIPPET:-/etc/caddy/snippets/global-none.caddy}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ./caddy:/etc/caddy/snippets:ro

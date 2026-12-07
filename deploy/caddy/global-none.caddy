@@ -1,0 +1,1 @@
+# No global options (default). A deployment may set OBSERVATORY_GLOBAL_SNIPPET to its own file.

@@ -215,7 +215,8 @@ def agent_card(base_url: str, mcp_url: str, description: str, version: str, feed
         "defaultOutputModes": ["text/plain"],
         "skills": skills,
         "links": {
-            **({"mcp": mcp_url, "mcpRegistryName": REGISTRY_NAME} if feed else {}),
+            **({"mcp": mcp_url, "mcpRegistryName": REGISTRY_NAME, "mcpServerCard": mcp_url.rstrip("/") + "/server-card",
+                "aiCatalog": b + "/.well-known/ai-catalog.json"} if feed else {}),
             "llmsTxt": b + "/llms.txt",
             "openapi": b + "/openapi.json",
             "dataSummary": b + "/data/summary.json",
@@ -227,6 +228,27 @@ def agent_card(base_url: str, mcp_url: str, description: str, version: str, feed
             "dataLicense": DATA_LICENSE_URL,
         },
     }
+
+
+def server_card(mcp_url: str, description: str, version: str) -> dict[str, Any]:
+    """MCP Server Card (MCP extension SEP-2127), served at <mcp url>/server-card. Same identity as server.json."""
+    return {
+        "name": REGISTRY_NAME,
+        "title": REGISTRY_TITLE,
+        "description": description,
+        "version": version,
+        "websiteUrl": RADAR_URL,
+        "repository": {"url": REPO_URL, "source": "github"},
+        "remotes": [{"type": "streamable-http", "url": mcp_url}],
+    }
+
+
+def ai_catalog(mcp_url: str, feed: bool) -> dict[str, Any]:
+    """AI Catalog (/.well-known/ai-catalog.json, MCP Server Card discovery): links the MCP Server Card when the
+    MCP feed is offered; otherwise the catalog is empty."""
+    entries = [{"identifier": "urn:air:technihub.net:mcp:ai-radar", "type": "application/mcp-server-card+json",
+                "url": mcp_url.rstrip("/") + "/server-card"}] if feed else []
+    return {"specVersion": "1.0", "entries": entries}
 
 
 def _file(desc: str, media: str, schema: dict[str, Any], day: bool = False) -> dict[str, Any]:

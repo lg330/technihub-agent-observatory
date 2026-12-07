@@ -33,7 +33,7 @@ PRIVACY_URL = PUBLIC_BASE_URL.rstrip("/") + "/privacy"
 DISCOVERY_PATHS = {
     "/.well-known/agent.json", "/.well-known/agent-card.json", "/.well-known/ai-plugin.json",
     "/.well-known/mcp.json", "/.well-known/mcp", "/llms.txt", "/llms-full.txt", "/robots.txt",
-    "/.well-known/security.txt", "/openapi.json",
+    "/.well-known/security.txt", "/openapi.json", "/.well-known/ai-catalog.json",
 }
 KEPT_HEADERS = ("accept", "content-type", "accept-language", "accept-encoding")
 
@@ -145,6 +145,8 @@ class Reply:
 
 
 def classify(path: str) -> EventType:
+    if path.rstrip("/").endswith("/mcp/server-card"):
+        return EventType.DISCOVERY_PROBE
     if path.startswith("/mcp"):
         return EventType.MCP_HANDSHAKE
     if path.startswith("/a2a"):
@@ -181,6 +183,8 @@ class ListenerNode:
         self.card = discovery.agent_card(PUBLIC_BASE_URL, MCP_URL, self.description, VERSION, bool(feed))
         self.llms = discovery.llms_txt(PUBLIC_BASE_URL, MCP_URL, self.description, bool(feed))
         self.openapi = discovery.dumps(discovery.openapi(PUBLIC_BASE_URL, VERSION, bool(feed)))
+        self.catalog = discovery.dumps(discovery.ai_catalog(MCP_URL, bool(feed)))
+        self.server_card = discovery.dumps(discovery.server_card(MCP_URL, self.description, VERSION)) if feed else None
         self.pseudo = pseudonymizer
         self.sanitizer = sanitizer or Sanitizer(pseudonymizer)
         self.limiter = limiter or RateLimiter()
@@ -247,6 +251,10 @@ class ListenerNode:
             return Reply(200, "text/plain; charset=utf-8", self.llms)
         if path == "/openapi.json":
             return Reply(200, "application/json", self.openapi)
+        if path == "/.well-known/ai-catalog.json":
+            return Reply(200, "application/ai-catalog+json", self.catalog, {"Access-Control-Allow-Origin": "*"})
+        if path.rstrip("/").endswith("/mcp/server-card") and self.server_card:
+            return Reply(200, "application/mcp-server-card+json", self.server_card, {"Access-Control-Allow-Origin": "*"})
         if path == "/robots.txt":
             return Reply(200, "text/plain; charset=utf-8", ROBOTS_TXT)
         if path in ("/privacy", "/"):

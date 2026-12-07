@@ -231,3 +231,20 @@ def test_export_dataset_prefers_parquet_only_when_every_day_has_it(tmp_path):
         return  # the stand-in bytes above are not a real Parquet file
     m = mod.build(src, tmp_path / "b", today=date(2026, 12, 5), fmt="parquet")
     assert m["skipped_days"] == ["2026-12-02"] and m["files"][1]["name"] == "events-2026-12-01.parquet"
+
+
+def test_ai_catalog_and_server_card():
+    plain, feed = nodes()
+    r = get(feed, "/.well-known/ai-catalog.json")
+    assert r.status == 200 and r.content_type == "application/ai-catalog+json"
+    cat = json.loads(r.body)
+    assert cat["specVersion"] == "1.0" and len(cat["entries"]) == 1
+    e = cat["entries"][0]
+    assert e["type"] == "application/mcp-server-card+json" and e["url"].endswith("/mcp/server-card")
+    card = get(feed, "/mcp/server-card")
+    assert card.status == 200 and card.content_type == "application/mcp-server-card+json"
+    c = json.loads(card.body)
+    sj = json.loads((ROOT / "server.json").read_text())
+    assert c["name"] == sj["name"] and c["remotes"][0]["type"] == "streamable-http"
+    assert json.loads(get(plain, "/.well-known/ai-catalog.json").body)["entries"] == []
+    assert get(plain, "/mcp/server-card").status == 404

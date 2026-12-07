@@ -145,6 +145,9 @@ def _feed_node():
                                      "text": f"Change {i}", "link": None} for i in range(30)]},
         "security.json": {"items": [{"id": f"CVE-2026-{i}", "published": "2026-12-04", "keyword": "llm",
                                      "summary": "x" * 500, "src": "https://example.org"} for i in range(20)]},
+        "1970-01.json": {"1970-01-01": {"a/old": [9, 9]},
+                         "1970-01-02": {"anthropic/claude-x": [3, 15], "openai/gpt-y": [1.25, 10], "m/free": [0, 0],
+                                        "anthropic/claude-mini": [0.8, 4], "bad": "x"}},
     }
     calls = []
 
@@ -169,7 +172,7 @@ def test_feed_tools_listed_and_described_honestly():
     assert "tools" in init["result"]["capabilities"] and "read-only feed" in init["result"]["instructions"]
     names = [t["name"] for t in rpc(n, "tools/list")["result"]["tools"]]
     assert names == ["radar_outlook", "radar_recent_changes", "ai_security_advisories", "ai_service_status",
-                     "ai_reliability_ranking", "new_ai_models", "ai_rules"]
+                     "ai_reliability_ranking", "new_ai_models", "ai_rules", "ai_model_prices"]
     assert "read-only feed" in n.handle(req(url="/llms.txt")).body
     assert "no raw IP" in json.loads(n.handle(req(url="/.well-known/agent.json")).body)["description"]
 
@@ -182,10 +185,10 @@ def test_feed_tool_calls_return_public_data_with_limits_and_cache():
     assert ch.count("\n- ") == 20                                   # capped at 20
     sec = rpc(n, "tools/call", {"name": "ai_security_advisories", "arguments": {"limit": "x"}})["result"]["content"][0]["text"]
     assert sec.count("CVE-2026-") == 5 and "x" * 301 not in sec      # default limit, summaries clipped
-    assert len(calls) == 7                                           # one fetch per file, then cached
+    assert len(calls) == 8                                           # one fetch per file (+ prices), then cached
     clock[0] += 901
     rpc(n, "tools/call", {"name": "radar_outlook"})
-    assert len(calls) == 14
+    assert len(calls) == 16
     assert rpc(n, "tools/call", {"name": "nope"})["error"]["code"] == -32602
     assert sink.events[-1].metadata_json["tool"] == "nope"
 
@@ -199,3 +202,13 @@ def test_feed_survives_fetch_failures():
     n = ListenerNode(MemorySink(), P, feed=RadarFeed("https://radar.example/data", fetch=boom))
     text = rpc(n, "tools/call", {"name": "radar_outlook"})["result"]["content"][0]["text"]
     assert "temporarily unavailable" in text
+
+
+def test_model_prices_tool():
+    n, _, _, _ = _feed_node()
+    call = lambda a: rpc(n, "tools/call", {"name": "ai_model_prices", "arguments": a})["result"]["content"][0]["text"]
+    out = call({"model": "Claude"})
+    assert "1970-01-02" in out and out.index("claude-mini") < out.index("claude-x") and "gpt-y" not in out
+    cheap = call({"limit": 1})
+    assert "claude-mini: $0.8 in / $4 out" in cheap and "1 free models not listed" in cheap and "gpt-y" not in cheap
+    assert "No model matching" in call({"model": "zzz"})

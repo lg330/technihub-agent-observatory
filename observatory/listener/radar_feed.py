@@ -62,6 +62,17 @@ TOOLS: list[dict[str, Any]] = [
          "description": "Jurisdiction id, lower case (call without it to see the list)."}},
                      "additionalProperties": False},
      "annotations": {"readOnlyHint": True, "openWorldHint": False}},
+    {"name": "ai_model_prices",
+     "description": "Current list prices of AI models (US dollars per million input and output tokens), updated daily "
+                    "by rAIdar. Give part of a model or maker name (for example 'claude', 'gpt', 'llama') to compare "
+                    "models, or nothing to get the cheapest paid models.",
+     "inputSchema": {"type": "object", "properties": {
+         "model": {"type": "string", "pattern": "^[A-Za-z0-9 ._:/-]{1,60}$",
+                   "description": "Part of the model or maker name, for example 'claude' or 'deepseek'."},
+         "limit": {"type": "integer", "minimum": 1, "maximum": 30, "default": 10,
+                   "description": "How many models to return, cheapest first (1 to 30, default 10)."}},
+                     "additionalProperties": False},
+     "annotations": {"readOnlyHint": True, "openWorldHint": False}},
 ]
 
 
@@ -94,6 +105,17 @@ class RadarFeed:
                     except Exception:
                         if f in self.cache:
                             fresh[f] = self.cache[f]
+                # model prices: one file per month (prices/YYYY-MM.json), keyed by day
+                for mon in (time.strftime("%Y-%m", time.gmtime(self.clock())),
+                            time.strftime("%Y-%m", time.gmtime(self.clock() - 6 * 86400))):
+                    try:
+                        fresh["prices"] = self.fetch(f"{self.base}/prices/{mon}.json")
+                        break
+                    except Exception:
+                        continue
+                else:
+                    if "prices" in self.cache:
+                        fresh["prices"] = self.cache["prices"]
                 self.cache, self.loaded_at = fresh, self.clock()
             return self.cache
 
@@ -160,6 +182,31 @@ class RadarFeed:
                    + f", context {x.get('context')}" + (", open weights" if x.get("open") else "") for x in new[:n]]
             return "\n".join([f"New AI models ({_clip(mn.get('source'), 60)}; list prices, not a quality rating):"] + out
                              + [f"Source: rAIdar by TechniHub, {SITE_URL}"])
+        if name == "ai_model_prices":
+            days = d.get("prices") or {}
+            day = max(days) if isinstance(days, dict) and days else None
+            table = days.get(day) if day else None
+            if not isinstance(table, dict) or not table:
+                return "AI model prices are temporarily unavailable. See " + SITE_URL
+            rows = []
+            for m, v in table.items():
+                try:
+                    rows.append((str(m), float(v[0]), float(v[1])))
+                except (TypeError, ValueError, IndexError):
+                    continue
+            q = str(args.get("model") or "").strip().lower()[:60]
+            n = self._limit(args, 10, 30)
+            if q:
+                hit = sorted((r for r in rows if q in r[0].lower()), key=lambda r: (r[1] + r[2], r[0]))
+                head = f"AI model prices matching '{_clip(q, 60)}' on {day} (US$ per million tokens, input / output):"
+            else:
+                hit = sorted((r for r in rows if r[1] + r[2] > 0), key=lambda r: (r[1] + r[2], r[0]))
+                head = (f"Cheapest paid AI models on {day} (US$ per million tokens, input / output; "
+                        f"{sum(1 for r in rows if r[1] + r[2] == 0)} free models not listed):")
+            if not hit:
+                return f"No model matching '{_clip(q, 60)}' is listed today. See {SITE_URL}"
+            out = [f"- {_clip(m, 70)}: " + ("free" if a + b == 0 else f"${a:g} in / ${b:g} out") for m, a, b in hit[:n]]
+            return "\n".join([head] + out + [f"List prices, not a quality rating. Source: rAIdar by TechniHub, {SITE_URL}"])
         if name == "ai_rules":
             js = (d.get("regulation.json") or {}).get("jurisdictions") or []
             if not js:

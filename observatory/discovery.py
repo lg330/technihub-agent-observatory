@@ -18,7 +18,7 @@ CONTACT_URL = "https://technihub.net/contact/"
 REPO_URL = "https://github.com/lg330/technihub-agent-observatory"
 RADAR_URL = "https://radar.technihub.net/"
 REGISTRY_NAME = "net.technihub/ai-radar"      # official MCP Registry entry (server.json)
-REGISTRY_TITLE = "TechniHub AI Radar"
+REGISTRY_TITLE = "rAIdar by TechniHub"
 CODE_LICENSE = "Apache-2.0"
 DATA_LICENSE = "CC-BY-4.0"
 DATA_LICENSE_URL = "https://creativecommons.org/licenses/by/4.0/"
@@ -121,7 +121,7 @@ def llms_txt(base_url: str, mcp_url: str, description: str, feed: bool) -> str:
             f"- Endpoint: {mcp_url} (Streamable HTTP, JSON-RPC 2.0 over POST, no authentication, no API key)",
             f"- Official MCP Registry name: {REGISTRY_NAME} (\"{REGISTRY_TITLE}\")",
             f"- Glama connector listing (tool quality and endpoint health): {GLAMA_URL}",
-            "- Tools (read-only, public data from TechniHub's AI Radar, no free-text input):",
+            "- Tools (read-only, public data from rAIdar, no free-text input):",
             *[_tool_line(t) for t in TOOLS],
             f"- Tool data is cached and refreshed at most every 15 minutes. Website: {RADAR_URL}",
             "",

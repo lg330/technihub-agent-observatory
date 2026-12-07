@@ -23,13 +23,13 @@ through a redirect.
 
 ## Long description
 
-TechniHub AI Radar is a free, read-only remote MCP server run by TechniHub FZE as part of the open-source TechniHub Agent Observatory. It has seven tools: `ai_service_status` (is ChatGPT, Claude, Gemini, Le Chat or DeepSeek down right now, from checks every 15 minutes), `ai_reliability_ranking` (this month's reliability ranking of AI chat services), `new_ai_models` (models added in the last two weeks with list prices), `ai_rules` (AI laws and rules by jurisdiction, with sources), `radar_outlook` (today's one-word AI outlook), `radar_recent_changes` (the latest tracked changes to AI models, services, outages and rules) and `ai_security_advisories` (recent public security advisories related to AI software). No account, API key or free-text input; data refreshes at most every 15 minutes. The endpoint is also a research sensor: requests are logged in pseudonymized form (no raw IP addresses) and only aggregated, anonymized statistics are published, under CC BY 4.0. The same host offers a free Agent check for AI agent builders (https://observatory.technihub.net/agent-check/start): an identity self-test that reports the name an agent shows, whether its Web Bot Auth signature verifies and whether its identity stays consistent; verified agents receive a TechniHub agent ID.
+rAIdar by TechniHub is a free, read-only remote MCP server run by TechniHub FZE as part of the open-source TechniHub Agent Observatory. It has seven tools: `ai_service_status` (is ChatGPT, Claude, Gemini, Le Chat or DeepSeek down right now, from checks every 15 minutes), `ai_reliability_ranking` (this month's reliability ranking of AI chat services), `new_ai_models` (models added in the last two weeks with list prices), `ai_rules` (AI laws and rules by jurisdiction, with sources), `radar_outlook` (today's one-word AI outlook), `radar_recent_changes` (the latest tracked changes to AI models, services, outages and rules) and `ai_security_advisories` (recent public security advisories related to AI software). No account, API key or free-text input; data refreshes at most every 15 minutes. The endpoint is also a research sensor: requests are logged in pseudonymized form (no raw IP addresses) and only aggregated, anonymized statistics are published, under CC BY 4.0. The same host offers a free Agent check for AI agent builders (https://observatory.technihub.net/agent-check/start): an identity self-test that reports the name an agent shows, whether its Web Bot Auth signature verifies and whether its identity stays consistent; verified agents receive a TechniHub agent ID.
 
 ## Smithery
 
 | Field | Value |
 | --- | --- |
-| Name | TechniHub AI Radar |
+| Name | rAIdar by TechniHub |
 | Short description | Remote read-only MCP: is ChatGPT or Claude down, AI reliability ranking, new models and prices, AI rules, AI security advisories. No auth. |
 | Tags | ai-news, ai-security, security-advisories, cve, llm, ai-agents, research, open-data, remote, read-only, no-auth |
 | MCP endpoint (Streamable HTTP, no auth) | https://mcp.technihub.net/mcp |
@@ -44,7 +44,7 @@ Long description: use the text under "Long description" above.
 
 | Field | Value |
 | --- | --- |
-| Name | TechniHub AI Radar |
+| Name | rAIdar by TechniHub |
 | Short description | Remote read-only MCP: is ChatGPT or Claude down, AI reliability ranking, new models and prices, AI rules, AI security advisories. No auth. |
 | Tags | ai-news, ai-security, security-advisories, cve, llm, ai-agents, research, open-data, remote, read-only, no-auth |
 | MCP endpoint (Streamable HTTP, no auth) | https://mcp.technihub.net/mcp |
@@ -59,7 +59,7 @@ Long description: use the text under "Long description" above.
 
 | Field | Value |
 | --- | --- |
-| Name | TechniHub AI Radar |
+| Name | rAIdar by TechniHub |
 | Short description | Remote read-only MCP: is ChatGPT or Claude down, AI reliability ranking, new models and prices, AI rules, AI security advisories. No auth. |
 | Tags | ai-news, ai-security, security-advisories, cve, llm, ai-agents, research, open-data, remote, read-only, no-auth |
 | MCP endpoint (Streamable HTTP, no auth) | https://mcp.technihub.net/mcp |
@@ -73,7 +73,7 @@ Long description: use the text under "Long description" above.
 
 | Field | Value |
 | --- | --- |
-| Name | TechniHub AI Radar |
+| Name | rAIdar by TechniHub |
 | Short description | Remote read-only MCP: is ChatGPT or Claude down, AI reliability ranking, new models and prices, AI rules, AI security advisories. No auth. |
 | Tags | ai-news, ai-security, security-advisories, cve, llm, ai-agents, research, open-data, remote, read-only, no-auth |
 | MCP endpoint (Streamable HTTP, no auth) | https://mcp.technihub.net/mcp |
@@ -93,7 +93,7 @@ Extraction"), keeping the list's alphabetical order and legend (Python, cloud se
 - [lg330/technihub-agent-observatory](https://github.com/lg330/technihub-agent-observatory) 🐍 ☁️ - Read-only remote MCP server (https://mcp.technihub.net/mcp): today's AI outlook, recent AI model and service changes, and AI-related security advisories. No auth.
 ```
 
-Pull request title: `Add TechniHub AI Radar (read-only AI news and AI security advisories)`.
+Pull request title: `Add rAIdar by TechniHub (read-only AI news and AI security advisories)`.
 
 ## Official MCP Registry
 

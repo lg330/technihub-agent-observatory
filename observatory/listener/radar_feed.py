@@ -1,4 +1,4 @@
-"""Optional read-only MCP tools backed by TechniHub's public AI Radar data.
+"""Optional read-only MCP tools backed by rAIdar by TechniHub data.
 
 Switched on only when OBSERVATORY_RADAR_FEED_URL is set (e.g. https://radar.technihub.net/data).
 The tools return public data only, never anything about other visitors, and take no free-text
@@ -19,18 +19,18 @@ SITE_URL = "https://radar.technihub.net/"
 
 TOOLS: list[dict[str, Any]] = [
     {"name": "radar_outlook",
-     "description": "Today's AI outlook from TechniHub's public AI Radar: a one-word summary, the reason and the main lines. Takes no arguments.",
+     "description": "Today's AI outlook from rAIdar by TechniHub: a one-word summary, the reason and the main lines. Takes no arguments.",
      "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
      "annotations": {"readOnlyHint": True, "openWorldHint": False}},
     {"name": "radar_recent_changes",
-     "description": "The most recent changes tracked by TechniHub's public AI Radar (models, services, outages, rules).",
+     "description": "The most recent changes tracked by rAIdar by TechniHub (models, services, outages, rules).",
      "inputSchema": {"type": "object", "properties": {"limit": {
          "type": "integer", "minimum": 1, "maximum": 20, "default": 10,
          "description": "How many of the most recent changes to return, newest first (1 to 20, default 10)."}},
                      "additionalProperties": False},
      "annotations": {"readOnlyHint": True, "openWorldHint": False}},
     {"name": "ai_security_advisories",
-     "description": "Recent public security advisories related to AI software, as listed on TechniHub's AI Radar.",
+     "description": "Recent public security advisories related to AI software, as listed on rAIdar.",
      "inputSchema": {"type": "object", "properties": {"limit": {
          "type": "integer", "minimum": 1, "maximum": 15, "default": 5,
          "description": "How many of the most recent advisories to return, newest first (1 to 15, default 5)."}},
@@ -117,7 +117,7 @@ class RadarFeed:
             lines = [f"AI outlook for {_clip(t.get('date'), 20)}: {_clip(t.get('weather_word') or t.get('weather'), 40)}",
                      _clip(t.get("reason"), 300)]
             lines += ["- " + _clip(x, 240) for x in (t.get("lines") or [])[:8]]
-            return "\n".join(lines + [f"Source: TechniHub AI Radar, {SITE_URL}"])
+            return "\n".join(lines + [f"Source: rAIdar by TechniHub, {SITE_URL}"])
         if name == "radar_recent_changes":
             ev = sorted((d.get("changes.json") or {}).get("events") or [], key=lambda e: str(e.get("t") or ""), reverse=True)
             n = self._limit(args, 10, 20)
@@ -125,7 +125,7 @@ class RadarFeed:
                 return "No recent changes are available right now. See " + SITE_URL
             out = [f"- {_clip(e.get('t'), 25)} [{_clip(e.get('kind'), 20)}] {_clip(e.get('text'), 240)}"
                    + (f" ({_clip(e.get('link'), 200)})" if e.get("link") else "") for e in ev[:n]]
-            return "\n".join(["Recent changes on TechniHub's AI Radar:"] + out + [f"Source: {SITE_URL}"])
+            return "\n".join(["Recent changes on rAIdar:"] + out + [f"Source: {SITE_URL}"])
         if name == "ai_service_status":
             lt = d.get("latest.json") or {}
             ps = lt.get("providers") or []
@@ -139,7 +139,7 @@ class RadarFeed:
                            + (f"; status page: {_clip(sp.get('description'), 80)}" if sp.get("description") else "")
                            + "".join(f"; open incident: {_clip(i.get('name'), 120)} ({_clip(i.get('impact'), 12)})" for i in inc))
             return "\n".join([f"AI service status at {_clip(lt.get('generated_at'), 25)} (rAIdar's own checks):"] + out
-                             + [f"Source: TechniHub rAIdar, {SITE_URL}"])
+                             + [f"Source: rAIdar by TechniHub, {SITE_URL}"])
         if name == "ai_reliability_ranking":
             m = (d.get("reliability.json") or {}).get("this_month") or {}
             rk = m.get("ranking") or []
@@ -148,7 +148,7 @@ class RadarFeed:
             out = [f"{r.get('rank')}. {_clip(r.get('name'), 40)}: answered {r.get('answered_pct')}% of {r.get('checks')} checks, "
                    f"typical answer {r.get('median_ms')} ms" for r in rk[:10]]
             return "\n".join([f"AI reliability ranking, {_clip(m.get('month'), 10)}" + (" (month in progress)" if m.get("partial") else "") + ":"]
-                             + out + [f"Source: TechniHub rAIdar, {SITE_URL}"])
+                             + out + [f"Source: rAIdar by TechniHub, {SITE_URL}"])
         if name == "new_ai_models":
             mn = d.get("models_new.json") or {}
             new = sorted(mn.get("new") or [], key=lambda x: str(x.get("added") or ""), reverse=True)
@@ -159,7 +159,7 @@ class RadarFeed:
                    + ("free" if x.get("free") else f"${x.get('in')} in / ${x.get('out')} out per million tokens")
                    + f", context {x.get('context')}" + (", open weights" if x.get("open") else "") for x in new[:n]]
             return "\n".join([f"New AI models ({_clip(mn.get('source'), 60)}; list prices, not a quality rating):"] + out
-                             + [f"Source: TechniHub rAIdar, {SITE_URL}"])
+                             + [f"Source: rAIdar by TechniHub, {SITE_URL}"])
         if name == "ai_rules":
             js = (d.get("regulation.json") or {}).get("jurisdictions") or []
             if not js:
@@ -180,4 +180,4 @@ class RadarFeed:
         out = [f"- {_clip(i.get('id'), 40)} ({_clip(i.get('published'), 25)}, {_clip(i.get('keyword'), 40)}): "
                f"{_clip(i.get('summary'), 300)}" + (f" Source: {_clip(i.get('src'), 200)}" if i.get("src") else "")
                for i in items[:n]]
-        return "\n".join(["Recent AI-related security advisories (from TechniHub's AI Radar):"] + out)
+        return "\n".join(["Recent AI-related security advisories (from rAIdar):"] + out)

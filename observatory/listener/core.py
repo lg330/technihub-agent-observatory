@@ -2,7 +2,7 @@
 
 The node is honest about what it is: its Agent Card, MCP server info, llms.txt and OpenAPI
 description (built in observatory/discovery.py) all say it is a research endpoint that logs requests in pseudonymized form. By default it offers no tools, data
-or tasks; optionally (RadarFeed) it offers a small read-only feed of TechniHub's public AI Radar.
+or tasks; optionally (RadarFeed) it offers a small read-only feed of rAIdar by TechniHub.
 It never echoes request content back and stores only sanitized excerpts.
 """
 from __future__ import annotations
@@ -43,7 +43,7 @@ DESCRIPTION = ("Public research endpoint run by TechniHub to study how AI agents
                "Requests to this host are logged in pseudonymized form (no raw IP addresses are stored). "
                "No tools or tasks are offered; aggregated research data is published under /data/.")
 DESCRIPTION_WITH_FEED = ("Public research endpoint run by TechniHub to study how AI agents discover and use services. "
-                         "Its MCP endpoint offers a small read-only feed from TechniHub's public AI Radar "
+                         "Its MCP endpoint offers a small read-only feed from rAIdar by TechniHub "
                          "(today's AI outlook, recent changes, AI security advisories). Requests to this host are "
                          "logged in pseudonymized form (no raw IP addresses are stored). No tasks are accepted. "
                          "Aggregated research data is published under /data/.")

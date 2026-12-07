@@ -5,3 +5,4 @@ data/
 *.duckdb
 .pytest_cache/
 deploy/caddy/local-*.caddy
+.built-commit

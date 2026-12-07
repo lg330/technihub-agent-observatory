@@ -84,6 +84,9 @@ CITATION_BIBTEX = """@misc{technihub_agent_observatory,
 }"""
 
 
+GLAMA_URL = "https://glama.ai/mcp/connectors/net.technihub/ai-radar"
+
+
 def _tool_line(t: dict[str, Any]) -> str:
     props = t["inputSchema"].get("properties", {})
     args = ", ".join(f"{k}: {v.get('minimum')} to {v.get('maximum')}, default {v.get('default')}" for k, v in props.items())
@@ -117,6 +120,7 @@ def llms_txt(base_url: str, mcp_url: str, description: str, feed: bool) -> str:
             "",
             f"- Endpoint: {mcp_url} (Streamable HTTP, JSON-RPC 2.0 over POST, no authentication, no API key)",
             f"- Official MCP Registry name: {REGISTRY_NAME} (\"{REGISTRY_TITLE}\")",
+            f"- Glama connector listing (tool quality and endpoint health): {GLAMA_URL}",
             "- Tools (read-only, public data from TechniHub's AI Radar, no free-text input):",
             *[_tool_line(t) for t in TOOLS],
             f"- Tool data is cached and refreshed at most every 15 minutes. Website: {RADAR_URL}",

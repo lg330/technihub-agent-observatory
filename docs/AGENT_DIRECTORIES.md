@@ -30,7 +30,7 @@ TechniHub AI Radar is a free, read-only remote MCP server run by TechniHub FZE a
 | Field | Value |
 | --- | --- |
 | Name | TechniHub AI Radar |
-| Short description | Remote read-only MCP: daily AI outlook, recent AI changes and AI security advisories. No auth. |
+| Short description | Remote read-only MCP: is ChatGPT or Claude down, AI reliability ranking, new models and prices, AI rules, AI security advisories. No auth. |
 | Tags | ai-news, ai-security, security-advisories, cve, llm, ai-agents, research, open-data, remote, read-only, no-auth |
 | MCP endpoint (Streamable HTTP, no auth) | https://mcp.technihub.net/mcp |
 | Website / homepage | https://observatory.technihub.net/via/smithery |
@@ -45,7 +45,7 @@ Long description: use the text under "Long description" above.
 | Field | Value |
 | --- | --- |
 | Name | TechniHub AI Radar |
-| Short description | Remote read-only MCP: daily AI outlook, recent AI changes and AI security advisories. No auth. |
+| Short description | Remote read-only MCP: is ChatGPT or Claude down, AI reliability ranking, new models and prices, AI rules, AI security advisories. No auth. |
 | Tags | ai-news, ai-security, security-advisories, cve, llm, ai-agents, research, open-data, remote, read-only, no-auth |
 | MCP endpoint (Streamable HTTP, no auth) | https://mcp.technihub.net/mcp |
 | Website / homepage | https://observatory.technihub.net/via/glama |
@@ -60,7 +60,7 @@ Long description: use the text under "Long description" above.
 | Field | Value |
 | --- | --- |
 | Name | TechniHub AI Radar |
-| Short description | Remote read-only MCP: daily AI outlook, recent AI changes and AI security advisories. No auth. |
+| Short description | Remote read-only MCP: is ChatGPT or Claude down, AI reliability ranking, new models and prices, AI rules, AI security advisories. No auth. |
 | Tags | ai-news, ai-security, security-advisories, cve, llm, ai-agents, research, open-data, remote, read-only, no-auth |
 | MCP endpoint (Streamable HTTP, no auth) | https://mcp.technihub.net/mcp |
 | Website / homepage | https://observatory.technihub.net/via/mcpso |
@@ -74,7 +74,7 @@ Long description: use the text under "Long description" above.
 | Field | Value |
 | --- | --- |
 | Name | TechniHub AI Radar |
-| Short description | Remote read-only MCP: daily AI outlook, recent AI changes and AI security advisories. No auth. |
+| Short description | Remote read-only MCP: is ChatGPT or Claude down, AI reliability ranking, new models and prices, AI rules, AI security advisories. No auth. |
 | Tags | ai-news, ai-security, security-advisories, cve, llm, ai-agents, research, open-data, remote, read-only, no-auth |
 | MCP endpoint (Streamable HTTP, no auth) | https://mcp.technihub.net/mcp |
 | Website / homepage | https://observatory.technihub.net/via/pulsemcp |

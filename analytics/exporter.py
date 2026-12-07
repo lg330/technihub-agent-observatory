@@ -59,7 +59,15 @@ def anonymized_rows(events: Iterable[UnifiedEvent], day: date) -> list[dict]:
             "latency_ms": e.latency_ms,
             "signals": (e.metadata_json or {}).get("signals", []),
         })
+    rows.sort(key=lambda r: (r["minute"], row_key(r, salt)))   # deterministic order within each minute
     return rows
+
+
+def row_key(r: dict, salt: bytes) -> str:
+    """Sort key of one exported row (deterministic for a given day)."""
+    msg = "|".join(str(r.get(k)) for k in ("channel", "event_type", "actor", "target", "latency_ms")).encode()
+    return hmac.new(salt, b"order|" + msg, hashlib.sha256).hexdigest()
+
 
 
 def _suppress(counter: Counter) -> dict:

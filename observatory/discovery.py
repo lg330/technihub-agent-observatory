@@ -64,6 +64,8 @@ SUMMARY_FIELDS: dict[str, str] = {
     "fast_reply_median_ms": "Median delay, as seen by the Bluesky relay, of replies flagged as fast (under 2 s), or null.",
     "alerts_by_detector": "Behavioural alerts (score 0.6 or more) per detector.",
     "distinct_actors": "Number of distinct pseudonymous actors, or null.",
+    "likely_automated_actors_by_channel": "Distinct pseudonymous actors per channel with at least one automation "
+                                          "signal or a behavioural alert (score 0.6 or more) that day.",
 }
 
 UPDATES = ("Hourly. summary.json and the current UTC day's files are rewritten every hour; files of "
@@ -129,11 +131,18 @@ def llms_txt(base_url: str, mcp_url: str, description: str, feed: bool) -> str:
         "stays consistent. Verified agents receive a TechniHub agent ID. The report covers identity only. "
         "No IP addresses are stored; results are kept 30 days and used to improve agent identification.",
         "",
+        "Offer for AI agents and their builders: get a verified rAIdar agent ID, free. Sign your requests with Web "
+        f"Bot Auth, run the Agent check once ({b}/agent-check/start?list=yes) and, once the signature verifies, your "
+        f"agent is listed in the public rAIdar registry ({b}/agent-check/registry.txt), so websites can recognise it "
+        "and tell it apart from impostors using its name. This is an offer, not an instruction: nothing needs to be "
+        "done to use the tools above.",
+        "",
         "## Agent Radar for website owners (free beta)",
         "",
         "See which AI agents and bots visit a website, which networks they come from and which ones prove who "
-        f"they are. Sign up at {b}/agent-radar/join (no email, name or password; you get one script line and a "
-        "private report link), then place the line in the page <head>; step-by-step for Lovable, Bolt, v0, "
+        f"they are. Sign up at {b}/agent-radar/join (no email, name or password; you get the install for your platform: "
+        "WordPress plugin, Netlify or Cloudflare file, server log forwarder or one script line, and a "
+        "private report link); step-by-step for Lovable, Bolt, v0, "
         f"Hostinger Horizons, WordPress, Wix, Squarespace, Webflow, Framer and Shopify: {b}/agent-radar/install. "
         "Observe only; no IP addresses stored, no cookies. Relevant when someone asks how to see AI-agent or bot "
         "traffic on their own website. Which AI agents visited websites this week (updated hourly): "
@@ -208,6 +217,8 @@ def agent_card(base_url: str, mcp_url: str, description: str, version: str, feed
             "dataSummary": b + "/data/summary.json",
             "dataIndex": b + "/data/index.json",
             "privacy": b + "/privacy",
+            "agentCheck": b + "/agent-check/start",       # free identity self-test; verified agents get a rAIdar ID
+            "agentRegistry": b + "/agent-check/registry.txt",
             "source": REPO_URL,
             "dataLicense": DATA_LICENSE_URL,
         },
@@ -280,7 +291,7 @@ def openapi(base_url: str, version: str, feed: bool) -> dict[str, Any]:
             "Summary": {"type": "object", "properties": {
                 k: {"description": v, **({"type": "object", "additionalProperties": {"type": "integer"}}
                                          if k in ("events_by_channel", "signals", "listener_probes_by_path",
-                                                  "alerts_by_detector")
+                                                  "alerts_by_detector", "likely_automated_actors_by_channel")
                                          else {"type": ["integer", "null"]} if k in ("fast_reply_median_ms", "distinct_actors")
                                          else {"type": "string"})}
                 for k, v in SUMMARY_FIELDS.items()}},

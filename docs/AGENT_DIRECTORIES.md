@@ -23,7 +23,7 @@ through a redirect.
 
 ## Long description
 
-TechniHub AI Radar is a free, read-only remote MCP server run by TechniHub FZE as part of the open-source TechniHub Agent Observatory. It has three tools: `radar_outlook` (today's one-word AI outlook with the reason and main lines), `radar_recent_changes` (the latest tracked changes to AI models, services, outages and rules, 1 to 20 items) and `ai_security_advisories` (recent public security advisories related to AI software, 1 to 15 items). No account, API key or free-text input; data refreshes at most every 15 minutes. The endpoint is also a research sensor: requests are logged in pseudonymized form (no raw IP addresses) and only aggregated, anonymized statistics are published, under CC BY 4.0. The same host offers a free Agent check for AI agent builders (https://observatory.technihub.net/agent-check/start): an identity self-test that reports the name an agent shows, whether its Web Bot Auth signature verifies and whether its identity stays consistent; verified agents receive a TechniHub agent ID.
+TechniHub AI Radar is a free, read-only remote MCP server run by TechniHub FZE as part of the open-source TechniHub Agent Observatory. It has seven tools: `ai_service_status` (is ChatGPT, Claude, Gemini, Le Chat or DeepSeek down right now, from checks every 15 minutes), `ai_reliability_ranking` (this month's reliability ranking of AI chat services), `new_ai_models` (models added in the last two weeks with list prices), `ai_rules` (AI laws and rules by jurisdiction, with sources), `radar_outlook` (today's one-word AI outlook), `radar_recent_changes` (the latest tracked changes to AI models, services, outages and rules) and `ai_security_advisories` (recent public security advisories related to AI software). No account, API key or free-text input; data refreshes at most every 15 minutes. The endpoint is also a research sensor: requests are logged in pseudonymized form (no raw IP addresses) and only aggregated, anonymized statistics are published, under CC BY 4.0. The same host offers a free Agent check for AI agent builders (https://observatory.technihub.net/agent-check/start): an identity self-test that reports the name an agent shows, whether its Web Bot Auth signature verifies and whether its identity stays consistent; verified agents receive a TechniHub agent ID.
 
 ## Smithery
 
@@ -180,6 +180,7 @@ UTC days YYYY-MM-DD to YYYY-MM-DD (0 daily files). Hourly. summary.json and the 
 | `fast_reply_median_ms` | Median delay, as seen by the Bluesky relay, of replies flagged as fast (under 2 s), or null. |
 | `alerts_by_detector` | Behavioural alerts (score 0.6 or more) per detector. |
 | `distinct_actors` | Number of distinct pseudonymous actors, or null. |
+| `likely_automated_actors_by_channel` | Distinct pseudonymous actors per channel with at least one automation signal or a behavioural alert (score 0.6 or more) that day. |
 
 ## How the data is made anonymous
 

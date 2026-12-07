@@ -87,7 +87,19 @@ def summary(events: list[UnifiedEvent], alerts: list[BehavioralAlert], day: date
         "fast_reply_median_ms": int(median(lat)) if len(lat) >= MIN_GROUP else None,
         "alerts_by_detector": _suppress(det),
         "distinct_actors": len({e.actor_id for e in live}) if len(live) >= MIN_GROUP else None,
+        # How many distinct actors per channel showed signs of automation that day (a signal on one of their events,
+        # or a detector alert of 0.6 or more): counts only, small cells suppressed.
+        "likely_automated_actors_by_channel": _suppress(_automated_by_channel(live, alerts)),
     }
+
+
+def _automated_by_channel(live: list[UnifiedEvent], alerts: list[BehavioralAlert]) -> Counter:
+    flagged = {a_id for a in alerts if a.score >= 0.6 for a_id in a.actor_ids}
+    seen: dict[str, set] = {}
+    for e in live:
+        if e.actor_id and (e.actor_id in flagged or (e.metadata_json or {}).get("signals")):
+            seen.setdefault(e.channel, set()).add(e.actor_id)
+    return Counter({ch: len(ids) for ch, ids in seen.items()})
 
 
 DAILY_FILE = re.compile(r"^(summary|events)-(\d{4}-\d{2}-\d{2})\.(json|jsonl|parquet)$")

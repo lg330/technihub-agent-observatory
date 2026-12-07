@@ -168,7 +168,8 @@ def test_feed_tools_listed_and_described_honestly():
     init = rpc(n, "initialize", {"protocolVersion": "2025-06-18", "clientInfo": {"name": "c", "version": "1"}})
     assert "tools" in init["result"]["capabilities"] and "read-only feed" in init["result"]["instructions"]
     names = [t["name"] for t in rpc(n, "tools/list")["result"]["tools"]]
-    assert names == ["radar_outlook", "radar_recent_changes", "ai_security_advisories"]
+    assert names == ["radar_outlook", "radar_recent_changes", "ai_security_advisories", "ai_service_status",
+                     "ai_reliability_ranking", "new_ai_models", "ai_rules"]
     assert "read-only feed" in n.handle(req(url="/llms.txt")).body
     assert "no raw IP" in json.loads(n.handle(req(url="/.well-known/agent.json")).body)["description"]
 
@@ -181,10 +182,10 @@ def test_feed_tool_calls_return_public_data_with_limits_and_cache():
     assert ch.count("\n- ") == 20                                   # capped at 20
     sec = rpc(n, "tools/call", {"name": "ai_security_advisories", "arguments": {"limit": "x"}})["result"]["content"][0]["text"]
     assert sec.count("CVE-2026-") == 5 and "x" * 301 not in sec      # default limit, summaries clipped
-    assert len(calls) == 3                                           # one fetch per file, then cached
+    assert len(calls) == 7                                           # one fetch per file, then cached
     clock[0] += 901
     rpc(n, "tools/call", {"name": "radar_outlook"})
-    assert len(calls) == 6
+    assert len(calls) == 14
     assert rpc(n, "tools/call", {"name": "nope"})["error"]["code"] == -32602
     assert sink.events[-1].metadata_json["tool"] == "nope"
 

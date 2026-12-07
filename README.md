@@ -36,7 +36,8 @@ See [docs/PRIVACY.md](docs/PRIVACY.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE
 
 - **MCP server:** `https://mcp.technihub.net/mcp` (Streamable HTTP, no authentication), listed in the
   official MCP Registry as `net.technihub/ai-radar`. Read-only tools: `radar_outlook`,
-  `radar_recent_changes`, `ai_security_advisories`. Registry metadata: [server.json](server.json).
+  `radar_recent_changes`, `ai_security_advisories`, `ai_service_status`, `ai_reliability_ranking`,
+  `new_ai_models`, `ai_rules`. Registry metadata: [server.json](server.json).
 - **Descriptions:** [llms.txt](https://observatory.technihub.net/via/github),
   `/.well-known/agent-card.json` and `/openapi.json` on `https://observatory.technihub.net`.
 - **Data:** `/data/summary.json` (current UTC day, hourly), `/data/index.json` (which daily files

@@ -7,8 +7,10 @@ input. Data is cached in memory and refreshed at most every REFRESH_S seconds.
 from __future__ import annotations
 
 import json
+import os
 import threading
 import time
+import urllib.parse
 import urllib.request
 from typing import Any, Callable, Optional
 
@@ -73,7 +75,19 @@ TOOLS: list[dict[str, Any]] = [
                    "description": "How many models to return, cheapest first (1 to 30, default 10)."}},
                      "additionalProperties": False},
      "annotations": {"readOnlyHint": True, "openWorldHint": False}},
+    {"name": "agent_lookup",
+     "description": "Who is this AI agent? Give an agent operator's domain (for example crawler.example.com), a rAIdar ID "
+                    "(RD-XXXX-XXXX-X) or an ERC-8004 agent registry number on Base. Returns identity facts: whether the "
+                    "agent is Recognised by rAIdar, whether its signed requests verified on rAIdar-monitored sites, and "
+                    "its on-chain registry entries. Identity only, not a safety or quality rating.",
+     "inputSchema": {"type": "object", "properties": {
+         "query": {"type": "string", "pattern": "^[A-Za-z0-9 ._:/-]{1,200}$",
+                   "description": "Operator domain, rAIdar ID or registry number."}},
+                     "required": ["query"], "additionalProperties": False},
+     "annotations": {"readOnlyHint": True, "openWorldHint": True}},
 ]
+
+LOOKUP_URL = os.environ.get("RADAR_LOOKUP_URL", "https://observatory.technihub.net/agent-check/lookup.json")
 
 
 def _http_get(url: str) -> Any:
@@ -132,6 +146,33 @@ class RadarFeed:
         if name not in {t["name"] for t in TOOLS}:
             return None
         d = self._data()
+        if name == "agent_lookup":
+            q = str((args or {}).get("query") or "").strip()[:200]
+            if not q:
+                return "Give an operator domain, a rAIdar ID or an ERC-8004 registry number."
+            try:
+                a = self.fetch(LOOKUP_URL + "?q=" + urllib.parse.quote(q, safe=""))
+            except Exception:
+                return "Agent lookup is temporarily unavailable, or the query was not understood. See " + SITE_URL
+            if not isinstance(a, dict) or a.get("error"):
+                return "Not understood: give an operator domain, a rAIdar ID (RD-...) or a registry number."
+            out = [f"Agent lookup: {_clip(q, 80)}"]
+            if a.get("operator_domain"):
+                out.append(f"- Operator domain: {_clip(a['operator_domain'], 80)}")
+            r = a.get("recognised_by_raidar") or {}
+            if r:
+                out.append(f"- Recognised by rAIdar: {_clip(r.get('status'), 40)}" + (f" (ID {_clip(r.get('raidar_id'), 20)}, last checked {_clip(r.get('last_checked'), 20)}, {_clip(r.get('page'), 120)})" if r.get('raidar_id') and r.get('status') != 'not registered' else ""))
+            s = a.get("signature_verified_on_raidar_sites")
+            if s is not None:
+                out.append("- Signed requests verified on rAIdar sites: " + (f"yes, last in {_clip(s.get('last_month'), 10)}" if s.get("seen") else "not seen"))
+            for e in (a.get("registry") or [])[:5]:
+                out.append(f"- ERC-8004 registry #{e.get('registry_number')} on {_clip(e.get('chain'), 10)}: '{_clip(e.get('name') or '-', 60)}', {_clip(e.get('quality'), 12)}"
+                           + (", accepts agent payments" if e.get("accepts_agent_payments") else "")
+                           + (f", declares {', '.join(_clip(h, 60) for h in (e.get('declared_hosts') or [])[:3])}" if e.get("declared_hosts") else ""))
+            if not a.get("registry") and len(out) <= 2:
+                out.append("- No identity facts found yet.")
+            out.append(_clip(a.get("note") or "Identity facts only, not a safety or quality rating.", 300))
+            return "\n".join(out)
         if name == "radar_outlook":
             t = (d.get("outlook.json") or {}).get("today") or {}
             if not t:

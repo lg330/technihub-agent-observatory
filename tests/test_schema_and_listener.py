@@ -172,7 +172,7 @@ def test_feed_tools_listed_and_described_honestly():
     assert "tools" in init["result"]["capabilities"] and "read-only feed" in init["result"]["instructions"]
     names = [t["name"] for t in rpc(n, "tools/list")["result"]["tools"]]
     assert names == ["radar_outlook", "radar_recent_changes", "ai_security_advisories", "ai_service_status",
-                     "ai_reliability_ranking", "new_ai_models", "ai_rules", "ai_model_prices"]
+                     "ai_reliability_ranking", "new_ai_models", "ai_rules", "ai_model_prices", "agent_lookup"]
     assert "read-only feed" in n.handle(req(url="/llms.txt")).body
     assert "no raw IP" in json.loads(n.handle(req(url="/.well-known/agent.json")).body)["description"]
 
@@ -212,3 +212,22 @@ def test_model_prices_tool():
     cheap = call({"limit": 1})
     assert "claude-mini: $0.8 in / $4 out" in cheap and "1 free models not listed" in cheap and "gpt-y" not in cheap
     assert "No model matching" in call({"model": "zzz"})
+
+
+def test_agent_lookup_tool():
+    n, _, _, _ = _feed_node()
+    feed = n.radar_feed if hasattr(n, "radar_feed") else None
+    import observatory.listener.radar_feed as rf
+    answers = {"crawler.example": {"query": "crawler.example", "operator_domain": "crawler.example",
+                                   "recognised_by_raidar": {"status": "recognised", "raidar_id": "RD-ABCD-EFGH-J",
+                                                            "page": "https://observatory.technihub.net/agent-check/agent/RD-ABCD-EFGH-J",
+                                                            "last_checked": "8 Dec 2026"},
+                                   "signature_verified_on_raidar_sites": {"seen": True, "last_month": "2026-12"},
+                                   "registry": [{"registry_number": 42, "chain": "Base", "name": "Delta", "quality": "described",
+                                                 "accepts_agent_payments": True, "declared_hosts": ["crawler.example"]}],
+                                   "note": "Identity facts only."}}
+    f = rf.RadarFeed("https://radar.example/data", fetch=lambda url: answers[url.split("q=")[1]] if "lookup" in url else {}, clock=lambda: 1000)
+    out = f.call("agent_lookup", {"query": "crawler.example"})
+    assert "Recognised by rAIdar: recognised" in out and "registry #42" in out and "accepts agent payments" in out
+    assert "yes, last in 2026-12" in out
+    assert "temporarily unavailable" in rf.RadarFeed("x", fetch=lambda u: (_ for _ in ()).throw(OSError()), clock=lambda: 1).call("agent_lookup", {"query": "a.example"})

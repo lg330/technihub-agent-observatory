@@ -3,7 +3,7 @@
   "name": "net.technihub/ai-radar",
   "title": "rAIdar by TechniHub",
   "description": "rAIdar: is ChatGPT or Claude down, AI model prices by model, AI rules, AI security news.",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "websiteUrl": "https://observatory.technihub.net/via/mcp-registry",
   "repository": {
     "url": "https://github.com/lg330/technihub-agent-observatory",

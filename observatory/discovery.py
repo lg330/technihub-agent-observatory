@@ -36,6 +36,11 @@ VIA_CHANNELS: dict[str, str] = {
     "kaggle": "/llms.txt",
     "github": "/llms.txt",
     "hn": "/llms.txt",
+    "lobehub": "/llms.txt",
+    "cursor": "/llms.txt",
+    "cline": "/llms.txt",
+    "mcpservers": "/llms.txt",
+    "awesome-mcp": "/llms.txt",
     "llms-txt": "/llms.txt",
     "agent-card": "/.well-known/agent-card.json",
 }

@@ -11,7 +11,7 @@ import {$OBSERVATORY_GLOBAL_SNIPPET:/etc/caddy/snippets/global-none.caddy}
     # Attribution entry paths: each directory or site links to its own /via/<channel>, so visits can be
     # counted per channel from the path alone (query values are never kept). 302 to a public page.
     # Keep this list in step with VIA_CHANNELS in observatory/discovery.py (a test checks it).
-    @via_llms path_regexp ^/via/(mcp-registry|smithery|glama|mcpso|pulsemcp|huggingface|kaggle|github|hn|llms-txt)/?$
+    @via_llms path_regexp ^/via/(mcp-registry|smithery|glama|mcpso|pulsemcp|huggingface|kaggle|github|hn|lobehub|cursor|cline|mcpservers|awesome-mcp|llms-txt)/?$
     redir @via_llms /llms.txt 302
     @via_card path_regexp ^/via/agent-card/?$
     redir @via_card /.well-known/agent-card.json 302

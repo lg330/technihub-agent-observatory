@@ -18,6 +18,11 @@ through a redirect.
 | kaggle | https://observatory.technihub.net/via/kaggle |
 | github | https://observatory.technihub.net/via/github |
 | hn | https://observatory.technihub.net/via/hn |
+| lobehub | https://observatory.technihub.net/via/lobehub |
+| cursor | https://observatory.technihub.net/via/cursor |
+| cline | https://observatory.technihub.net/via/cline |
+| mcpservers | https://observatory.technihub.net/via/mcpservers |
+| awesome-mcp | https://observatory.technihub.net/via/awesome-mcp |
 | llms-txt | https://observatory.technihub.net/via/llms-txt |
 | agent-card | https://observatory.technihub.net/via/agent-card |
 
@@ -94,6 +99,19 @@ Extraction"), keeping the list's alphabetical order and legend (Python, cloud se
 ```
 
 Pull request title: `Add rAIdar by TechniHub (read-only AI news and AI security advisories)`.
+
+## More MCP directories
+
+Same name, short description, tags, endpoint, source and licence as the Smithery table above; only the
+homepage changes.
+
+| Directory | How it is submitted | Homepage to give |
+| --- | --- | --- |
+| LobeHub MCP marketplace | Submit form on the site (sign-in) | https://observatory.technihub.net/via/lobehub |
+| Cursor directory | Submit form on the site (sign-in) | https://observatory.technihub.net/via/cursor |
+| Cline MCP marketplace | Issue in the marketplace's GitHub repository, with the repository link and a 400x400 PNG logo | https://observatory.technihub.net/via/cline |
+| mcpservers.org | Submit form on the site | https://observatory.technihub.net/via/mcpservers |
+| Other "awesome" MCP lists | Pull request with the line above | https://observatory.technihub.net/via/awesome-mcp |
 
 ## Official MCP Registry
 

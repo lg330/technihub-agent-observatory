@@ -130,6 +130,12 @@ def llms_txt(base_url: str, mcp_url: str, description: str, feed: bool) -> str:
             *[_tool_line(t) for t in TOOLS],
             f"- Tool data is cached and refreshed at most every 15 minutes. Website: {RADAR_URL}",
             "",
+            "## Second MCP server: rAIdar Agent Identity (for agent builders)",
+            "",
+            f"- Endpoint: {mcp_url.rsplit('/mcp', 1)[0]}/identity/mcp (Streamable HTTP, no authentication)",
+            "- Tools: start_agent_check, agent_check_report, agent_lookup, recognised_agents, signing_guide.",
+            "- Check whether your agent's Web Bot Auth signature verifies, get its rAIdar ID, and learn to sign requests.",
+            "",
         ]
     lines += [
         "## Agent check: is your AI agent recognised correctly?",
@@ -208,6 +214,17 @@ def agent_card(base_url: str, mcp_url: str, description: str, version: str, feed
         "inputModes": ["application/json"],
         "outputModes": ["text/plain"],
     } for t in TOOLS] if feed else []
+    if feed:
+        skills.append({
+            "id": "a2a_agent_lookup",
+            "name": "agent identity lookup",
+            "description": "Send an AI agent operator's domain, a rAIdar ID or an ERC-8004 registry number as an A2A "
+                           "message (message/send); the reply message gives its public identity facts. No task is "
+                           "created or kept. Identity only, not a safety or quality rating.",
+            "tags": ["agent-identity", "a2a", "read-only"],
+            "inputModes": ["text/plain"],
+            "outputModes": ["text/plain"],
+        })
     return {
         "name": DATASET_TITLE,
         "description": description,

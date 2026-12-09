@@ -49,8 +49,8 @@ def test_agent_card_skills_are_the_mcp_tools_and_say_so():
     c_plain = json.loads(get(plain, "/.well-known/agent-card.json").body)
     c_feed = json.loads(get(feed, "/.well-known/agent-card.json").body)
     assert c_plain["skills"] == [] and "mcp" not in c_plain["links"]
-    assert [s["id"] for s in c_feed["skills"]] == [t["name"] for t in TOOLS]
-    assert all("does not accept A2A tasks" in s["description"] and "/mcp" in s["description"] for s in c_feed["skills"])
+    assert [s["id"] for s in c_feed["skills"]] == [t["name"] for t in TOOLS] + ["a2a_agent_lookup"]
+    assert all("does not accept A2A tasks" in s["description"] and "/mcp" in s["description"] for s in c_feed["skills"][:-1])
     for c in (c_plain, c_feed):
         assert c["provider"]["organization"] == "TechniHub FZE"
         assert c["links"]["openapi"].endswith("/openapi.json") and c["links"]["source"] == discovery.REPO_URL

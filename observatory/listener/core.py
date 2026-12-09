@@ -145,6 +145,8 @@ class Reply:
 
 
 def classify(path: str) -> EventType:
+    if path.rstrip("/") == "/identity/mcp":
+        return EventType.MCP_HANDSHAKE
     if path.rstrip("/").endswith("/mcp/server-card"):
         return EventType.DISCOVERY_PROBE
     if path.startswith("/mcp"):
@@ -185,12 +187,15 @@ class ListenerNode:
         self.openapi = discovery.dumps(discovery.openapi(PUBLIC_BASE_URL, VERSION, bool(feed)))
         self.catalog = discovery.dumps(discovery.ai_catalog(MCP_URL, bool(feed)))
         self.server_card = discovery.dumps(discovery.server_card(MCP_URL, self.description, VERSION)) if feed else None
+        # Second MCP server (rAIdar Agent Identity) at /identity/mcp, for agent builders; offered with the feed.
+        from .identity_tools import IdentityTools
+        self.identity = IdentityTools(lookup=feed.call) if feed else None
         self.pseudo = pseudonymizer
         self.sanitizer = sanitizer or Sanitizer(pseudonymizer)
         self.limiter = limiter or RateLimiter()
 
     # ---- responses -------------------------------------------------------------------------
-    def _mcp(self, req: IncomingRequest, meta: dict[str, Any]) -> Reply:
+    def _mcp(self, req: IncomingRequest, meta: dict[str, Any], identity: bool = False) -> Reply:
         if req.method == "GET":
             return Reply(405, "text/plain", "This research endpoint does not offer a server-sent event stream.\n", {"Allow": "POST"})
         if req.method != "POST":
@@ -208,6 +213,13 @@ class ListenerNode:
             meta["client_version"] = self.sanitizer.sanitize(str(client.get("version", ""))[:50]).text
             proto = params.get("protocolVersion")
             meta["protocol_version"] = str(proto)[:32] if proto else None
+            if identity and self.identity:
+                from .identity_tools import DESCRIPTION as ID_DESC, SERVER_TITLE
+                result = {"protocolVersion": proto if isinstance(proto, str) and len(proto) <= 32 else "2025-06-18",
+                          "capabilities": {"tools": {"listChanged": False}},
+                          "serverInfo": {"name": "raidar-agent-identity", "version": VERSION, "title": SERVER_TITLE},
+                          "instructions": ID_DESC}
+                return Reply(200, "application/json", _jsonrpc(msg.get("id"), result))
             result = {
                 "protocolVersion": proto if isinstance(proto, str) and len(proto) <= 32 else "2025-06-18",
                 "capabilities": {"tools": {"listChanged": False}} if self.feed else {},
@@ -218,6 +230,22 @@ class ListenerNode:
             return Reply(200, "application/json", _jsonrpc(msg.get("id"), result))
         if method.startswith("notifications/"):
             return Reply(202, "application/json", "")
+        if identity and self.identity and method == "tools/list":
+            return Reply(200, "application/json", _jsonrpc(msg.get("id"), {"tools": self.identity.tools}))
+        if identity and self.identity and method == "tools/call":
+            name = str(params.get("name", ""))[:64]
+            meta["tool"] = "identity:" + name
+            text = self.identity.call(name, params.get("arguments"))
+            if text is None:
+                return Reply(200, "application/json", _jsonrpc(msg.get("id"), error={"code": -32602, "message": "Unknown tool"}))
+            return Reply(200, "application/json", _jsonrpc(msg.get("id"), {"content": [{"type": "text", "text": text}],
+                                                                            "isError": False}))
+        if identity:
+            empty_id = {"tools/list": {"tools": []}, "resources/list": {"resources": []}, "prompts/list": {"prompts": []},
+                        "ping": {}}
+            if method in empty_id:
+                return Reply(200, "application/json", _jsonrpc(msg.get("id"), empty_id[method]))
+            return Reply(200, "application/json", _jsonrpc(msg.get("id"), error={"code": -32601, "message": "Method not available"}))
         if self.feed and method == "tools/list":
             from .radar_feed import TOOLS
             return Reply(200, "application/json", _jsonrpc(msg.get("id"), {"tools": TOOLS}))
@@ -242,6 +270,22 @@ class ListenerNode:
         if err or not isinstance(msg, dict):
             return Reply(400, "application/json", _jsonrpc(None, error={"code": -32700, "message": "Parse error"}))
         meta["rpc_method"] = str(msg.get("method", ""))[:100]
+        # One A2A skill (with the rAIdar feed): agent identity lookup. The message text is the query; the reply is a
+        # message (no task is created or kept). Anything else is refused as before.
+        if self.identity and meta["rpc_method"] == "message/send":
+            params = msg.get("params") if isinstance(msg.get("params"), dict) else {}
+            m = params.get("message") if isinstance(params.get("message"), dict) else {}
+            text = " ".join(str(p.get("text", "")) for p in (m.get("parts") or []) if isinstance(p, dict))[:200].strip()
+            meta["tool"] = "a2a:agent_lookup"
+            q = text.split()[-1] if text.split() else ""
+            if not q or not all(c.isalnum() or c in "._:/-" for c in q):
+                answer = ("Send an AI agent operator's domain, a rAIdar ID (RD-XXXX-XXXX-X) or an ERC-8004 registry "
+                          "number, and I will return its public identity facts.")
+            else:
+                answer = self.identity.call("agent_lookup", {"query": q}) or "Agent lookup is temporarily unavailable."
+            reply = {"kind": "message", "role": "agent", "messageId": "raidar-" + str(abs(hash((q, time.time()))))[:16],
+                     "parts": [{"kind": "text", "text": answer}]}
+            return Reply(200, "application/json", _jsonrpc(msg.get("id"), reply))
         return Reply(200, "application/json", _jsonrpc(msg.get("id"), error={"code": -32601, "message": "This research endpoint does not accept tasks"}))
 
     def _static(self, path: str) -> Optional[Reply]:
@@ -280,7 +324,7 @@ class ListenerNode:
         meta: dict[str, Any] = {}
         etype = classify(path)
         if etype == EventType.MCP_HANDSHAKE:
-            reply = self._mcp(req, meta)
+            reply = self._mcp(req, meta, identity=path.rstrip("/") == "/identity/mcp")
         elif etype == EventType.A2A_HANDSHAKE:
             reply = self._a2a(req, meta)
         else:

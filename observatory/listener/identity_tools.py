@@ -21,7 +21,8 @@ SERVER_TITLE = "rAIdar Agent Identity"
 DESCRIPTION = ("rAIdar Agent Identity: free tools for AI agent builders. Check whether your agent's Web Bot Auth "
                "signature verifies, read your Agent check report, look up an operator's public identity facts, see "
                "the agents Recognised by rAIdar, and get a small open-source signing library. Read-only; identity "
-               "facts only, not a safety or quality rating. Requests are logged in pseudonymized form.")
+               "facts only, not a safety or quality rating. Requests are logged in pseudonymized form. "
+               "Contact: raidar@technihub.net.")
 
 _ADDR = r"^0x[0-9a-fA-F]{40}$"
 _TOKEN = r"^[A-Za-z0-9_-]{22}$"

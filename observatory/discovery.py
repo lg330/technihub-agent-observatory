@@ -15,6 +15,7 @@ from .listener.radar_feed import TOOLS
 OPERATOR = "TechniHub FZE"
 OPERATOR_URL = "https://technihub.net"
 CONTACT_URL = "https://technihub.net/contact/"
+CONTACT_EMAIL = "raidar@technihub.net"           # rAIdar enquiries: agent builders, partners, security reports
 REPO_URL = "https://github.com/lg330/technihub-agent-observatory"
 RADAR_URL = "https://radar.technihub.net/"
 REGISTRY_NAME = "net.technihub/ai-radar"      # official MCP Registry entry (server.json)
@@ -138,6 +139,11 @@ def llms_txt(base_url: str, mcp_url: str, description: str, feed: bool) -> str:
             "",
         ]
     lines += [
+        "## Contact",
+        "",
+        f"- rAIdar (agent builders, partners, security reports): {CONTACT_EMAIL}",
+        f"- TechniHub FZE: {CONTACT_URL}",
+        "",
         "## Agent check: is your AI agent recognised correctly?",
         "",
         "Free identity self-test for AI agent builders. Point your agent at "
@@ -230,7 +236,7 @@ def agent_card(base_url: str, mcp_url: str, description: str, version: str, feed
         "description": description,
         "url": b + "/a2a",
         "version": version,
-        "provider": {"organization": OPERATOR, "url": OPERATOR_URL},
+        "provider": {"organization": OPERATOR, "url": OPERATOR_URL, "email": CONTACT_EMAIL},
         "documentationUrl": b + "/llms.txt",
         "capabilities": {"streaming": False, "pushNotifications": False, "stateTransitionHistory": False},
         "defaultInputModes": ["text/plain"],
@@ -297,7 +303,7 @@ def openapi(base_url: str, version: str, feed: bool) -> dict[str, Any]:
             "version": version,
             "description": "Read-only public endpoints. No authentication. " + UPDATES,
             "license": {"name": "CC BY 4.0 (data)", "identifier": DATA_LICENSE},
-            "contact": {"name": OPERATOR, "url": CONTACT_URL},
+            "contact": {"name": OPERATOR, "url": CONTACT_URL, "email": CONTACT_EMAIL},
         },
         "externalDocs": {"description": "llms.txt", "url": b + "/llms.txt"},
         "servers": [{"url": b}],

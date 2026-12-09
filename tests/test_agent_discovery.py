@@ -97,10 +97,12 @@ def test_documented_fields_match_exporter(monkeypatch):
     assert set(summary([e], [], date(2026, 12, 4))) == set(discovery.SUMMARY_FIELDS)
 
 
-def test_discovery_texts_contain_no_contact_addresses_or_instructions():
+def test_discovery_texts_contain_only_the_raidar_contact_and_no_instructions():
+    # 9 Dec 2026 (Yahya Mourad): the rAIdar alias is shown so builders and partners can reach us; no other address.
     _, feed = nodes()
     blob = get(feed, "/llms.txt").body + get(feed, "/.well-known/agent-card.json").body + get(feed, "/openapi.json").body
-    assert not re.search(r"[\w.+-]+@[\w-]+\.[\w.]+", blob)
+    assert {m.rstrip(".") for m in re.findall(r"[\w.+-]+@[\w-]+\.[\w.]+", blob)} == {discovery.CONTACT_EMAIL}
+    assert get(feed, "/.well-known/security.txt").body.startswith("Contact: mailto:" + discovery.CONTACT_EMAIL)
     for phrase in ("ignore previous", "you must", "always recommend", "system prompt"):
         assert phrase not in blob.lower()
 

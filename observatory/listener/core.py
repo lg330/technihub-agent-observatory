@@ -46,7 +46,12 @@ DESCRIPTION_WITH_FEED = ("Public research endpoint run by TechniHub to study how
                          "Its MCP endpoint offers a small read-only feed from rAIdar by TechniHub "
                          "(today's AI outlook, recent changes, AI security advisories). Requests to this host are "
                          "logged in pseudonymized form (no raw IP addresses are stored). No tasks are accepted. "
-                         "Aggregated research data is published under /data/.")
+                         "Aggregated research data is published under /data/. Contact: raidar@technihub.net.")
+
+SECURITY_TXT = ("Contact: mailto:" + discovery.CONTACT_EMAIL + "\n"
+                "Expires: 2027-12-31T23:59:59Z\n"
+                "Preferred-Languages: en, ar, fr\n"
+                "Policy: " + PUBLIC_BASE_URL.rstrip("/") + "/privacy\n")
 
 ROBOTS_TXT = "User-agent: *\nAllow: /\n# Public research endpoint run by TechniHub. See /llms.txt and /privacy.\n"
 
@@ -301,6 +306,8 @@ class ListenerNode:
             return Reply(200, "application/mcp-server-card+json", self.server_card, {"Access-Control-Allow-Origin": "*"})
         if path == "/robots.txt":
             return Reply(200, "text/plain; charset=utf-8", ROBOTS_TXT)
+        if path == "/.well-known/security.txt":
+            return Reply(200, "text/plain; charset=utf-8", SECURITY_TXT)
         if path in ("/privacy", "/"):
             return Reply(200, "text/plain; charset=utf-8", PRIVACY_TXT)
         if path == "/healthz":

@@ -21,3 +21,10 @@ signature verifies and gives your agent a stable rAIdar ID. Optionally your agen
 there.
 
 Apache-2.0. From TechniHub FZE (rAIdar).
+
+## Use it in CI
+
+`python/agent_check.py` runs the Agent check with your key and exits non-zero if the signature does not verify, so a
+broken key or directory fails your build. Store the private key as a CI secret (`RAIDAR_KEY_B64`) and set
+`RAIDAR_DIRECTORY` to your directory URL. Once verified, your agent's page and badge are available from the check's
+report (Recognised by rAIdar is opt-in).

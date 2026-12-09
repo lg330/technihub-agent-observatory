@@ -100,7 +100,7 @@ def _tool_line(t: dict[str, Any]) -> str:
 
 
 # Approved by Yahya Mourad (GM), 6 Dec 2026 (B-41). Same text on the Agent check page and the rAIdar registry.
-INDEPENDENCE = ("rAIdar is an independent service of TechniHub FZE, Dubai. It is not affiliated with, endorsed by or "
+INDEPENDENCE = ("rAIdar is an independent service of TechniHub FZE, Sharjah. It is not affiliated with, endorsed by or "
                 "paid by any AI company, cloud provider or agent operator it reports on. We use some of their "
                 "products, for example AI models to run our own test agents; this does not change how their agents "
                 "are measured. Agent names are shown as the agents state them unless verified. Company names belong "

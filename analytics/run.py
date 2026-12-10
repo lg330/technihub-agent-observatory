@@ -71,9 +71,13 @@ def run_once(store) -> dict:
     try:                                   # internal answers for TechniHub's sensor (wallet_activity.py)
         from .wallet_activity import export_automated_wallets, export_wallet_activity
         export_wallet_activity(con)
-        export_automated_wallets(con)
     except Exception:
         log.exception("wallet activity export failed")
+    try:
+        from .wallet_activity import export_automated_wallets
+        export_automated_wallets(con)
+    except Exception:
+        log.exception("automated wallets export failed")
     lap("wallet_activity")
     store.purge_older_than(RETENTION_DAYS)
     con.execute(f"DELETE FROM behavioral_alerts WHERE created_at < now() - INTERVAL {RETENTION_DAYS} DAY")

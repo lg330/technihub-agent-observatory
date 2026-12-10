@@ -36,11 +36,14 @@ def activity(con, wanted: list[str]) -> dict:
     for i in range(0, len(wanted), CHUNK):
         part = wanted[i:i + CHUNK]
         marks = ",".join("?" * len(part))
-        rows = con.execute(
-            "SELECT actor_id, substr(CAST(\"timestamp\" AS VARCHAR), 1, 10) AS d, count(*), "
+        q = ("SELECT actor_id, substr(CAST(\"timestamp\" AS VARCHAR), 1, 10) AS d, count(*), "
             "sum(CASE WHEN CAST(metadata_json AS VARCHAR) LIKE '%x402_style_payment%' THEN 1 ELSE 0 END), "
             "count(DISTINCT target_id), sum(coalesce(" + _usdc(con) + ", 0)) FROM events "
-            f"WHERE channel = 'onchain_base' AND actor_id IN ({marks}) GROUP BY actor_id, d", part).fetchall()
+            f"WHERE channel = 'onchain_base' AND actor_id IN ({marks}) GROUP BY actor_id, d")
+        try:
+            rows = con.execute(q, part).fetchall()
+        except Exception:                       # amounts are an extra: never lose the counts over them
+            rows = [r + (0,) for r in con.execute(q.replace(", sum(coalesce(" + _usdc(con) + ", 0))", ""), part).fetchall()]
         for actor, day, n, x402, cps, units in rows:
             out.setdefault(actor, {})[str(day)] = {"payments": int(n), "x402": int(x402 or 0), "counterparties": int(cps),
                                                    "usdc": round(float(units or 0) / 1e6, 6)}
@@ -54,6 +57,13 @@ def _usdc(con) -> str:
         return "CAST(json_extract(metadata_json, '$.usdc_units') AS REAL)"
     return "TRY_CAST(json_extract_string(CAST(metadata_json AS VARCHAR), '$.usdc_units') AS DOUBLE)"
 MAX_PAYEES = 20
+
+
+def _safe_payees(con, wanted):
+    try:
+        return payees(con, wanted)
+    except Exception:
+        return {}
 
 
 def payees(con, wanted: list[str]) -> dict:
@@ -103,7 +113,7 @@ def export_automated_wallets(con, share: Path | None = None) -> int:
         return 0
     w = automated_wallets(con)
     doc = {"generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "wallets": w,
-           "payees": payees(con, sorted(w)) if w else {}}
+           "payees": _safe_payees(con, sorted(w)) if w else {}}
     tmp = share / "automated_wallets.json.tmp"
     tmp.write_text(json.dumps(doc, separators=(",", ":")))
     os.replace(tmp, share / "automated_wallets.json")

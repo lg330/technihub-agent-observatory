@@ -24,8 +24,8 @@ def test_only_requested_wallets_are_answered(tmp_path):
     assert read_wanted(tmp_path) == [A, B]
     assert export_wallet_activity(db(), tmp_path) == 1
     doc = json.loads((tmp_path / "wallet_activity.json").read_text())
-    assert doc["wallets"] == {A: {"2026-12-05": {"payments": 2, "x402": 1, "counterparties": 2},
-                                  "2026-12-06": {"payments": 1, "x402": 1, "counterparties": 1}}}
+    assert doc["wallets"] == {A: {"2026-12-05": {"payments": 2, "x402": 1, "counterparties": 2, "usdc": 0.0},
+                                  "2026-12-06": {"payments": 1, "x402": 1, "counterparties": 1, "usdc": 0.0}}}
 
 
 def test_no_request_no_answers_and_no_share_no_file(tmp_path):

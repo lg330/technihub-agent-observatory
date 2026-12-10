@@ -43,6 +43,8 @@ def test_usdc_micro_and_x402_style():
     sig = out[0].metadata_json["signals"]
     assert "x402_style_payment" in sig and "micro_transfer" in sig and out[0].metadata_json["usdc_units"] == 250_000
     assert out[0].target_id == P.wallet(BOB)
+    assert out[0].actor_id == P.wallet(ALICE)                    # the payer, not the relayer that sent it
+    assert out[0].metadata_json["relayer"] == P.wallet("0x9999999999999999999999999999999999999999")
 
 
 def test_erc20_decode():

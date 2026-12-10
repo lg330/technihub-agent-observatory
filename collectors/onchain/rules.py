@@ -73,6 +73,15 @@ def erc20_amount(data_hex: str) -> tuple[Optional[str], Optional[str], int]:
     return (sel or None), None, 0
 
 
+def erc20_payer(data_hex: str) -> Optional[str]:
+    """The paying address for transferFrom / transferWithAuthorization / receiveWithAuthorization (the first
+    argument). For these, the transaction's sender is usually a relayer (an x402 facilitator), not the payer."""
+    raw = (data_hex or "")[2:] if (data_hex or "").startswith("0x") else (data_hex or "")
+    if raw[:8] in (SEL_TRANSFER_FROM, SEL_TRANSFER_WITH_AUTH, SEL_RECEIVE_WITH_AUTH) and len(raw) >= 8 + 192:
+        return "0x" + raw[8:72][-40:]
+    return None
+
+
 class LRU(OrderedDict):
     def __init__(self, maxsize: int):
         super().__init__()
@@ -120,6 +129,10 @@ def analyze_block(block: dict, state: ChainState, pseudo: Pseudonymizer, sanitiz
             signals.append("watchlist_contract")
         sel, recipient, amount = erc20_amount(data) if to == USDC_BASE else (None, None, 0)
         payee = recipient or to
+        payer = (erc20_payer(data) if to == USDC_BASE else None) or None
+        if payer and payer != frm:
+            meta["relayer"] = name(frm)        # the facilitator that submitted it; the payer is the actor
+            frm = payer
         if sel in (SEL_TRANSFER_WITH_AUTH, SEL_RECEIVE_WITH_AUTH):
             signals.append("x402_style_payment")
         if (value and value < MICRO_NATIVE_WEI and data in ("0x", "")) or (sel and 0 < amount < MICRO_USDC_UNITS):

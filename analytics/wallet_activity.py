@@ -7,7 +7,7 @@ daily counts for exactly those pseudonyms in `wallet_activity.json`. Nothing els
 address exists here, and the file is not public. Runs inside the hourly analytics job.
 
 Answer format: {"generated": "...", "wallets": {"w_...": {"YYYY-MM-DD": {"payments": n, "x402": n,
-"counterparties": n}}}}
+"counterparties": n, "usdc": amount}}}}; automated_wallets.json also has "payees": {"w_...": {"w_recipient": usdc}}.
 """
 from __future__ import annotations
 
@@ -39,10 +39,31 @@ def activity(con, wanted: list[str]) -> dict:
         rows = con.execute(
             "SELECT actor_id, substr(CAST(\"timestamp\" AS VARCHAR), 1, 10) AS d, count(*), "
             "sum(CASE WHEN CAST(metadata_json AS VARCHAR) LIKE '%x402_style_payment%' THEN 1 ELSE 0 END), "
-            "count(DISTINCT target_id) FROM events "
+            "count(DISTINCT target_id), sum(coalesce(" + USDC + ", 0)) FROM events "
             f"WHERE channel = 'onchain_base' AND actor_id IN ({marks}) GROUP BY actor_id, d", part).fetchall()
-        for actor, day, n, x402, cps in rows:
-            out.setdefault(actor, {})[str(day)] = {"payments": int(n), "x402": int(x402 or 0), "counterparties": int(cps)}
+        for actor, day, n, x402, cps, units in rows:
+            out.setdefault(actor, {})[str(day)] = {"payments": int(n), "x402": int(x402 or 0), "counterparties": int(cps),
+                                                   "usdc": round(float(units or 0) / 1e6, 6)}
+    return out
+
+
+USDC = "TRY_CAST(json_extract_string(CAST(metadata_json AS VARCHAR), '$.usdc_units') AS DOUBLE)"
+MAX_PAYEES = 20
+
+
+def payees(con, wanted: list[str]) -> dict:
+    """USDC each wallet paid to each recipient code (top MAX_PAYEES per wallet), over the data kept here."""
+    out: dict[str, dict] = {}
+    for i in range(0, len(wanted), CHUNK):
+        part = wanted[i:i + CHUNK]
+        marks = ",".join("?" * len(part))
+        rows = con.execute(
+            f"SELECT actor_id, target_id, sum(coalesce({USDC}, 0)) AS u FROM events WHERE channel = 'onchain_base' "
+            f"AND actor_id IN ({marks}) AND target_id IS NOT NULL GROUP BY actor_id, target_id "
+            "QUALIFY row_number() OVER (PARTITION BY actor_id ORDER BY u DESC) <= " + str(MAX_PAYEES), part).fetchall()
+        for actor, target, units in rows:
+            if units:
+                out.setdefault(actor, {})[target] = round(float(units) / 1e6, 6)
     return out
 
 
@@ -75,7 +96,9 @@ def export_automated_wallets(con, share: Path | None = None) -> int:
     share = share or Path(os.environ.get("OBSERVATORY_SHARE_DIR", ""))
     if not str(share) or not share.is_dir():
         return 0
-    doc = {"generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "wallets": automated_wallets(con)}
+    w = automated_wallets(con)
+    doc = {"generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "wallets": w,
+           "payees": payees(con, sorted(w)) if w else {}}
     tmp = share / "automated_wallets.json.tmp"
     tmp.write_text(json.dumps(doc, separators=(",", ":")))
     os.replace(tmp, share / "automated_wallets.json")

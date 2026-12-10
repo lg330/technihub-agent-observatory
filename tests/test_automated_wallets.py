@@ -38,3 +38,17 @@ def test_only_flagged_wallet_codes_are_exported(tmp_path):
     assert export_automated_wallets(con, tmp_path) == 1
     doc = json.loads((tmp_path / "automated_wallets.json").read_text())
     assert bot in doc["wallets"] and person not in doc["wallets"]
+
+
+def test_usdc_totals_and_payees(tmp_path):
+    con = _db()
+    bot = "w_" + "c" * 16
+    for i in range(3):
+        _event(con, i, bot, "w_" + "d" * 16, '{"usdc_units": 250000, "x402_style_payment": true}')
+    _event(con, 7, bot, "w_" + "e" * 16, '{"usdc_units": 1000000}')
+    con.execute("INSERT INTO behavioral_alerts VALUES ('a3','timing','24h',?,0.9,'likely automated','{}',now())", [[bot]])
+    day = next(iter(automated_wallets(con)[bot].values()))
+    assert day["usdc"] == 1.75
+    export_automated_wallets(con, tmp_path)
+    doc = json.loads((tmp_path / "automated_wallets.json").read_text())
+    assert doc["payees"][bot] == {"w_" + "e" * 16: 1.0, "w_" + "d" * 16: 0.75}

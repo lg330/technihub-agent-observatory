@@ -39,7 +39,7 @@ def activity(con, wanted: list[str]) -> dict:
         rows = con.execute(
             "SELECT actor_id, substr(CAST(\"timestamp\" AS VARCHAR), 1, 10) AS d, count(*), "
             "sum(CASE WHEN CAST(metadata_json AS VARCHAR) LIKE '%x402_style_payment%' THEN 1 ELSE 0 END), "
-            "count(DISTINCT target_id), sum(coalesce(" + USDC + ", 0)) FROM events "
+            "count(DISTINCT target_id), sum(coalesce(" + _usdc(con) + ", 0)) FROM events "
             f"WHERE channel = 'onchain_base' AND actor_id IN ({marks}) GROUP BY actor_id, d", part).fetchall()
         for actor, day, n, x402, cps, units in rows:
             out.setdefault(actor, {})[str(day)] = {"payments": int(n), "x402": int(x402 or 0), "counterparties": int(cps),
@@ -47,7 +47,12 @@ def activity(con, wanted: list[str]) -> dict:
     return out
 
 
-USDC = "TRY_CAST(json_extract_string(CAST(metadata_json AS VARCHAR), '$.usdc_units') AS DOUBLE)"
+def _usdc(con) -> str:
+    """USDC units from the event metadata, for DuckDB (the observatory) or SQLite (tests)."""
+    import sqlite3
+    if isinstance(con, sqlite3.Connection):
+        return "CAST(json_extract(metadata_json, '$.usdc_units') AS REAL)"
+    return "TRY_CAST(json_extract_string(CAST(metadata_json AS VARCHAR), '$.usdc_units') AS DOUBLE)"
 MAX_PAYEES = 20
 
 
@@ -58,7 +63,7 @@ def payees(con, wanted: list[str]) -> dict:
         part = wanted[i:i + CHUNK]
         marks = ",".join("?" * len(part))
         rows = con.execute(
-            f"SELECT actor_id, target_id, sum(coalesce({USDC}, 0)) AS u FROM events WHERE channel = 'onchain_base' "
+            f"SELECT actor_id, target_id, sum(coalesce({_usdc(con)}, 0)) AS u FROM events WHERE channel = 'onchain_base' "
             f"AND actor_id IN ({marks}) AND target_id IS NOT NULL GROUP BY actor_id, target_id "
             "QUALIFY row_number() OVER (PARTITION BY actor_id ORDER BY u DESC) <= " + str(MAX_PAYEES), part).fetchall()
         for actor, target, units in rows:

@@ -52,7 +52,7 @@ class DuckDBStore:
         self.path = path or os.environ.get("OBSERVATORY_DB", "data/observatory.duckdb")
         Path(self.path).parent.mkdir(parents=True, exist_ok=True)
         self.con = duckdb.connect(self.path)
-        mem = os.environ.get("OBSERVATORY_DUCKDB_MEMORY", "1500MB")    # DuckDB's default is 80% of the machine
+        mem = os.environ.get("OBSERVATORY_DUCKDB_MEMORY", "3GB")    # indexes live in memory; DuckDB's default is 80% of the machine
         if re.fullmatch(r"\d+(\.\d+)?\s?[KMGT]i?B", mem or ""):
             try:
                 self.con.execute(f"SET memory_limit = '{mem}'")

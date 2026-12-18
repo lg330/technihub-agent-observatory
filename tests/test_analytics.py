@@ -104,3 +104,53 @@ def test_periodicity_short_series_and_long_window():
     assert cls.periodicity([0, 1, 2, 3, 4, 5]) == 0.0
     assert cls.periodicity(list(np.arange(0, 600, 30.0))) > 0.9
     assert cls.periodicity(list(np.arange(0, 7 * 86400, 60.0))) > 0.9   # a week of minute-ly activity stays fast
+
+
+class _FakeCon:
+    def __init__(self, rows=()):
+        self.rows, self.sql = list(rows), []
+
+    def execute(self, sql, params=None):
+        self.sql.append(sql)
+        return self
+
+    def executemany(self, sql, rows):
+        self.sql.append(sql)
+
+    def fetchall(self):
+        return list(self.rows)
+
+
+def test_fetch_edges_keeps_the_newest_edges_oldest_first():
+    from analytics.graph_builder import fetch_edges
+    con = _FakeCon([("a", "b", "bluesky", "reply", T0 + 9, 1), ("b", "a", "bluesky", "reply", T0 + 5, 2)])  # newest first
+    edges = fetch_edges(con, "24h", limit=2)
+    assert 'ORDER BY "timestamp" DESC LIMIT 2' in con.sql[-1]
+    assert [e.ts for e in edges] == [T0 + 5, T0 + 9]
+    con2 = _FakeCon()
+    fetch_edges(con2, "1h")
+    assert "LIMIT" not in con2.sql[-1]
+
+
+def test_hourly_job_runs_internal_exports_and_cleanup_before_heavy_steps(monkeypatch, tmp_path):
+    import analytics.run as run
+    import analytics.wallet_activity as wa
+    order = []
+    monkeypatch.setattr(wa, "export_wallet_activity", lambda con: order.append("wallet"))
+    monkeypatch.setattr(wa, "export_automated_wallets", lambda con: order.append("automated"))
+
+    def heavy(*a, **k):
+        order.append("fetch")
+        raise MemoryError("too big")
+    monkeypatch.setattr(run, "fetch_edges", heavy)
+
+    class Store:
+        con = _FakeCon()
+
+        def purge_older_than(self, days):
+            order.append("purge")
+    try:
+        run.run_once(Store())
+    except MemoryError:
+        pass
+    assert order == ["wallet", "automated", "purge", "fetch"]

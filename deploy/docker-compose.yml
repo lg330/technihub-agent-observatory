@@ -65,6 +65,7 @@ services:
       OBSERVATORY_SHARE_DIR: /share     # private exchange with TechniHub's sensor on this server (wallet_activity.py)
     volumes: [db_data:/data, public_data:/public, /srv/tc-obs-share:/share]
     networks: [internal]
+    mem_limit: 4g        # a memory peak stops only this service, never the rest of the server
     depends_on:
       redis: { condition: service_healthy }
 

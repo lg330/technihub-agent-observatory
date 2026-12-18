@@ -20,12 +20,17 @@ class Edge:
     latency_ms: int | None = None
 
 
-def fetch_edges(con, window: str, now: datetime | None = None) -> list[Edge]:
-    """Read edges for a window from DuckDB (or any DB-API connection with the same table)."""
+def fetch_edges(con, window: str, now: datetime | None = None, limit: int | None = None) -> list[Edge]:
+    """Read edges for a window from DuckDB (or any DB-API connection with the same table).
+
+    limit: keep only the newest `limit` edges of the window, so memory stays bounded as traffic grows."""
     since = (now or datetime.now(timezone.utc)) - WINDOWS[window]
-    rows = con.execute(
-        'SELECT actor_id, target_id, channel, event_type, epoch("timestamp"), latency_ms FROM edges WHERE "timestamp" >= ?',
-        [since]).fetchall()
+    sql = 'SELECT actor_id, target_id, channel, event_type, epoch("timestamp"), latency_ms FROM edges WHERE "timestamp" >= ?'
+    if limit:
+        sql += f' ORDER BY "timestamp" DESC LIMIT {int(limit)}'
+    rows = con.execute(sql, [since]).fetchall()
+    if limit:
+        rows.reverse()                                     # oldest first, as without a limit
     return [Edge(r[0], r[1], r[2], r[3], float(r[4]), r[5]) for r in rows]
 
 

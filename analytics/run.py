@@ -20,6 +20,7 @@ from .exporter import PUBLIC_DIR, export_day
 from .graph_builder import WINDOWS, fetch_edges
 
 RETENTION_DAYS = int(os.environ.get("OBSERVATORY_RETENTION_DAYS", "30"))
+MAX_EDGES = int(os.environ.get("OBSERVATORY_ANALYTICS_MAX_EDGES", "150000"))   # per window; bounds memory
 INTERNAL_DIR = Path(os.environ.get("OBSERVATORY_INTERNAL_DIR", "data/internal"))
 log = logging.getLogger("observatory.analytics")
 
@@ -50,8 +51,26 @@ def run_once(store) -> dict:
         timing[name] = round(time.monotonic() - t, 1)
         t = time.monotonic()
 
+    # Light, important steps first, so they still run if a heavy step below fails.
+    try:                                   # internal answers for TechniHub's sensor (wallet_activity.py)
+        from .wallet_activity import export_wallet_activity
+        export_wallet_activity(con)
+    except Exception:
+        log.exception("wallet activity export failed")
+    try:
+        from .wallet_activity import export_automated_wallets
+        export_automated_wallets(con)
+    except Exception:
+        log.exception("automated wallets export failed")
+    lap("wallet_activity")
+    store.purge_older_than(RETENTION_DAYS)
+    con.execute(f"DELETE FROM behavioral_alerts WHERE created_at < now() - INTERVAL {RETENTION_DAYS} DAY")
+    lap("purge")
+
     for window in WINDOWS:
-        edges = fetch_edges(con, window, now)
+        edges = fetch_edges(con, window, now, limit=MAX_EDGES)
+        if MAX_EDGES and len(edges) >= MAX_EDGES:
+            log.warning("window %s: newest %d edges only", window, MAX_EDGES)
         lap(f"fetch_{window}")
         alerts.extend(run_all(edges, window))
         lap(f"detect_{window}({len(edges)})")
@@ -68,20 +87,12 @@ def run_once(store) -> dict:
     lap("cross_channel")
     summary = export_day(events, [a for a in alerts if a.window == "24h"], today, PUBLIC_DIR)
     lap("export")
-    try:                                   # internal answers for TechniHub's sensor (wallet_activity.py)
-        from .wallet_activity import export_automated_wallets, export_wallet_activity
-        export_wallet_activity(con)
-    except Exception:
-        log.exception("wallet activity export failed")
-    try:
+    try:                                   # again, now with this run's alerts
         from .wallet_activity import export_automated_wallets
         export_automated_wallets(con)
     except Exception:
         log.exception("automated wallets export failed")
-    lap("wallet_activity")
-    store.purge_older_than(RETENTION_DAYS)
-    con.execute(f"DELETE FROM behavioral_alerts WHERE created_at < now() - INTERVAL {RETENTION_DAYS} DAY")
-    lap("purge")
+    lap("automated_wallets")
     log.info("alerts=%d events_today=%d timing_s=%s", len(alerts), len(events), timing)
     return summary
 

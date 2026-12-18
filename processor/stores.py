@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from pathlib import Path
 from typing import Iterable, Protocol
 
@@ -51,6 +52,12 @@ class DuckDBStore:
         self.path = path or os.environ.get("OBSERVATORY_DB", "data/observatory.duckdb")
         Path(self.path).parent.mkdir(parents=True, exist_ok=True)
         self.con = duckdb.connect(self.path)
+        mem = os.environ.get("OBSERVATORY_DUCKDB_MEMORY", "1500MB")    # DuckDB's default is 80% of the machine
+        if re.fullmatch(r"\d+(\.\d+)?\s?[KMGT]i?B", mem or ""):
+            try:
+                self.con.execute(f"SET memory_limit = '{mem}'")
+            except Exception:
+                pass                                     # keep DuckDB's default rather than fail to start
         self.con.execute(SCHEMA_SQL.read_text())
         self.con.execute(EDGES_DDL_DUCKDB)
 

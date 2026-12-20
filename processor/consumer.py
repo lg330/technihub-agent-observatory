@@ -40,6 +40,12 @@ class BatchResult:
     errors: list[str] = field(default_factory=list)
 
 
+def _store_unusable(exc: Exception) -> bool:
+    """True when the database refuses all further work until it is reopened (DuckDB invalidates itself
+    after a fatal error, for example a failed checkpoint)."""
+    return type(exc).__name__ == "FatalException" or "database has been invalidated" in str(exc)
+
+
 def _decode(v):
     return v.decode() if isinstance(v, (bytes, bytearray)) else v
 
@@ -102,6 +108,9 @@ class StreamConsumer:
         except Exception as exc:  # leave entries pending; they will be retried/reclaimed
             out.errors.append(str(exc))
             log.exception("store write failed; batch left pending")
+            if _store_unusable(exc):  # only a fresh connection recovers: exit, the container restarts
+                log.critical("store must be reopened; exiting so the service restarts")
+                raise SystemExit(3)
             if dead_ids:
                 self.r.xack(STREAM, self.group, *dead_ids)
                 out.acked = len(dead_ids)

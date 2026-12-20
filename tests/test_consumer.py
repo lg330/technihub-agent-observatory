@@ -173,3 +173,19 @@ def test_duckdb_store_if_available(tmp_path):
     assert s.con.execute("select count(*) from events").fetchone()[0] == 1
     s.apply_deletions([e.source_ref])
     assert s.con.execute("select count(*) from events").fetchone()[0] == 0
+
+
+def test_unusable_database_exits_so_the_service_restarts():
+    import pytest
+
+    class FatalException(Exception):
+        pass
+
+    class DeadStore(FakeStore):
+        def insert_events(self, events):
+            raise FatalException("FATAL Error: database has been invalidated because of a previous fatal error")
+    r, c = setup(DeadStore())
+    r.xadd(STREAM, {"event": ev().to_json()})
+    with pytest.raises(SystemExit):
+        c.run_once()
+    assert list(r.groups["processor"]["pending"]) == ["1-0"]    # the batch waits for the restarted service

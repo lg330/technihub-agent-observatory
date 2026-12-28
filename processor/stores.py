@@ -26,7 +26,8 @@ CREATE TABLE IF NOT EXISTS edges (
     latency_ms  BIGINT,
     event_id    VARCHAR NOT NULL
 );
-CREATE INDEX IF NOT EXISTS edges_pair ON edges (actor_id, target_id);
+-- No index on edges: every reader scans by time window, and an index here only costs memory at each checkpoint.
+DROP INDEX IF EXISTS edges_pair;
 """
 
 

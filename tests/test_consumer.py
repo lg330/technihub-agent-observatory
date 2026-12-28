@@ -189,3 +189,17 @@ def test_unusable_database_exits_so_the_service_restarts():
     with pytest.raises(SystemExit):
         c.run_once()
     assert list(r.groups["processor"]["pending"]) == ["1-0"]    # the batch waits for the restarted service
+
+
+def test_duckdb_store_keeps_no_edge_index(tmp_path):
+    import pytest
+    duckdb = pytest.importorskip("duckdb")
+    from processor.stores import DuckDBStore
+    db = str(tmp_path / "o.duckdb")
+    con = duckdb.connect(db)
+    con.execute("CREATE TABLE edges (actor_id VARCHAR, target_id VARCHAR)")
+    con.execute("CREATE INDEX edges_pair ON edges (actor_id, target_id)")
+    con.close()
+    s = DuckDBStore(db)
+    names = [r[0] for r in s.con.execute("select index_name from duckdb_indexes()").fetchall()]
+    assert "edges_pair" not in names

@@ -15,9 +15,8 @@ CREATE TABLE IF NOT EXISTS events (
     metadata_json     JSON
 );
 
-CREATE INDEX IF NOT EXISTS events_actor_time  ON events (actor_id, "timestamp");
-CREATE INDEX IF NOT EXISTS events_channel_time ON events (channel, "timestamp");
-CREATE INDEX IF NOT EXISTS events_source_ref  ON events (source_ref);
+-- No secondary indexes (31 Dec 2026): DuckDB keeps index trees in memory, and on a 30-day table they outgrew it.
+-- Time filters use DuckDB's per-block min/max instead; deletions scan source_ref once per batch (stores.py).
 
 -- Retention: run daily. Default 30 days for raw events (see docs/PRIVACY.md).
 -- DELETE FROM events WHERE observed_at < now() - INTERVAL 30 DAY;

@@ -26,8 +26,10 @@ CREATE TABLE IF NOT EXISTS edges (
     latency_ms  BIGINT,
     event_id    VARCHAR NOT NULL
 );
-CREATE INDEX IF NOT EXISTS edges_pair ON edges (actor_id, target_id);
 """
+# Indexes that earlier versions created. DuckDB keeps index trees in memory; dropping them keeps the database
+# within its memory allowance (31 Dec 2026). The primary key on events stays: it removes duplicates.
+OBSOLETE_INDEXES = ("events_actor_time", "events_channel_time", "events_source_ref", "edges_pair")
 
 
 class Store(Protocol):
@@ -60,6 +62,11 @@ class DuckDBStore:
                 pass                                     # keep DuckDB's default rather than fail to start
         self.con.execute(SCHEMA_SQL.read_text())
         self.con.execute(EDGES_DDL_DUCKDB)
+        for name in OBSOLETE_INDEXES:
+            try:
+                self.con.execute(f"DROP INDEX IF EXISTS {name}")
+            except Exception:
+                pass                                     # never block the start over a clean-up step
 
     def insert_events(self, events: list[UnifiedEvent]) -> int:
         rows = [(e.event_id, e.schema_version, e.channel, e.event_type, e.actor_id, e.target_id, e.timestamp,
@@ -72,7 +79,10 @@ class DuckDBStore:
     def apply_deletions(self, source_refs: list[str]) -> int:
         if not source_refs:
             return 0
-        self.con.executemany("DELETE FROM events WHERE source_ref = ?", [(r,) for r in source_refs])
+        refs = list(dict.fromkeys(source_refs))
+        for i in range(0, len(refs), 500):              # one pass over the table per chunk, not one per deletion
+            part = refs[i:i + 500]
+            self.con.execute(f"DELETE FROM events WHERE source_ref IN ({','.join('?' * len(part))})", part)
         return len(source_refs)
 
     def insert_edges(self, events: list[UnifiedEvent]) -> int:

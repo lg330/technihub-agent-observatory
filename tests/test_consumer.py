@@ -189,3 +189,29 @@ def test_unusable_database_exits_so_the_service_restarts():
     with pytest.raises(SystemExit):
         c.run_once()
     assert list(r.groups["processor"]["pending"]) == ["1-0"]    # the batch waits for the restarted service
+
+
+def test_duckdb_store_deletes_in_one_pass_per_chunk_and_drops_old_indexes(monkeypatch):
+    import sqlite3
+    import sys
+    import types
+    from processor import stores
+
+    db = sqlite3.connect(":memory:")
+    db.execute("CREATE TABLE events (event_id TEXT PRIMARY KEY, source_ref TEXT)")
+    db.executemany("INSERT INTO events VALUES (?, ?)", [(f"e{i}", f"at://x/{i}") for i in range(1200)])
+    seen = []
+
+    class Con:                                   # stands in for DuckDB: records statements, runs the deletes
+        def execute(self, sql, params=None):
+            seen.append(sql)
+            if sql.startswith("DELETE"):
+                db.execute(sql, params)
+            return self
+    monkeypatch.setitem(sys.modules, "duckdb", types.SimpleNamespace(connect=lambda path: Con()))
+    s = stores.DuckDBStore(path=":memory:")
+    assert [q for q in seen if q.startswith("DROP INDEX")] == [f"DROP INDEX IF EXISTS {n}" for n in stores.OBSOLETE_INDEXES]
+    seen.clear()
+    assert s.apply_deletions([f"at://x/{i}" for i in range(1100)] + ["at://x/5"]) == 1101
+    assert len(seen) == 3                        # 1,100 distinct references in chunks of 500
+    assert db.execute("SELECT count(*) FROM events").fetchone()[0] == 100
